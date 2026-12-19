@@ -41,21 +41,46 @@ adb shell cmd package set-home-activity mk.velmar.couchha/.MainActivity
 
 ## Connect Home Assistant
 
-Open the house tile (or hold the Settings tile in the dock). Either type the address and a
-long-lived access token (HA → your profile → Security), or scan the QR code with a phone on
+Open the house tile (or hold the Settings tile in the dock). Either type the address, a
+long-lived access token and the dashboard path (HA → your profile → Security), or scan the QR code with a phone on
 the same network and paste them on the page it opens. That page (port 8765) only runs while
 the setup screen is open.
 
-## Choose what shows (labels in Home Assistant)
+## Choose what shows
+
+### 1. A dashboard (recommended)
+
+Make a normal dashboard in Home Assistant with the URL path `tv-launcher`
+(Settings → Dashboards → Add dashboard; it can stay hidden from the sidebar).
+The launcher reads it and draws it in its own style:
+
+| In the dashboard                                   | On the TV                                  |
+|----------------------------------------------------|--------------------------------------------|
+| Each view                                          | A room tab on page 2, in the same order     |
+| A view with path or title `home`                   | The quick cards on page 1 (first 4)        |
+| Tile, button, light, thermostat, entity, sensor, gauge, picture-entity cards | One tile each, in card order |
+| Entities and glance cards                          | One tile per row/entity                    |
+| Vertical/horizontal stacks, grid, conditional cards | Their inner cards                          |
+| Picture-glance with a camera                       | A wide camera tile                         |
+| A card's `name` / an entities row's `name`         | The tile's name                            |
+| Card set to full width (sections view)             | A wide tile (climate and cameras are wide anyway) |
+
+Headings, markdown and other cards without an entity are skipped.
+When you save the dashboard, the TV updates within a second.
+Another path can be set in the launcher's setup; leave it empty to use labels only.
+
+### 2. Labels (fallback when there is no dashboard)
 
 | Label         | Where it shows                                   |
 |---------------|--------------------------------------------------|
 | `tv_launcher` | Tiles on page 2, grouped by the entity's area    |
 | `tv_quick`    | Up to 4 quick cards on page 1                    |
 
-With no `tv_launcher` label anywhere, page 2 shows every light, switch, fan, climate, cover,
-lock, scene and camera that has an area. People come from `person.*`, weather from the first
-`weather.*` entity, location from HA's location name.
+With neither a dashboard nor a `tv_launcher` label, page 2 shows every light, switch, fan,
+climate, cover, lock, scene and camera that has an area.
+
+People come from `person.*`, weather from the first `weather.*` entity, location from HA's
+location name. Label, area and dashboard changes are picked up live.
 
 ## Remote
 
@@ -77,7 +102,8 @@ lock, scene and camera that has an area. People come from `person.*`, weather fr
 ```
 app/src/main/java/mk/velmar/couchha/
   App.kt            application, holds prefs and the HA client
-  HaClient.kt       WebSocket: auth, states, registries, state_changed, call_service, reconnect
+  HaClient.kt       WebSocket: auth, states, registries, dashboard, live updates, call_service, reconnect
+  Dashboard.kt      turns an HA dashboard into tabs, tiles and quick cards
   HaModels.kt       entity, registry and connection models
   AppsRepo.kt       installed apps (TV apps first)
   PairingServer.kt  phone pairing page

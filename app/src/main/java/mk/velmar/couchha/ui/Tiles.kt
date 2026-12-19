@@ -31,12 +31,37 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import mk.velmar.couchha.App
+import mk.velmar.couchha.Dashboard
 import mk.velmar.couchha.EntityState
 import mk.velmar.couchha.Registry
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-data class TileItem(val entityId: String, val areaId: String?, val wide: Boolean)
+data class TileItem(val entityId: String, val areaId: String?, val wide: Boolean, val name: String? = null)
+
+/** A tab on page 2 with its tiles, in order. */
+data class TabDef(val id: String, val title: String, val tiles: List<TileItem>)
+
+private fun defaultWide(entityId: String) = entityId.startsWith("climate.") || entityId.startsWith("camera.")
+
+/**
+ * Tabs from the HA dashboard when there is one (one tab per view, cards in order),
+ * otherwise "All" plus one tab per area from the labels/fallback list.
+ */
+fun buildTabs(states: Map<String, EntityState>, reg: Registry, dashboard: Dashboard?): List<TabDef> {
+    if (dashboard != null && dashboard.tabs.isNotEmpty()) {
+        return dashboard.tabs.map { t ->
+            TabDef(
+                t.id, t.title,
+                t.tiles.map { TileItem(it.entityId, null, it.wide || defaultWide(it.entityId), it.name) },
+            )
+        }
+    }
+    val tiles = buildTiles(states, reg)
+    val areaIds = tiles.mapNotNull { it.areaId }.toSet()
+    val areaTabs = reg.areas.filter { it.id in areaIds }.map { a -> TabDef(a.id, a.name, tiles.filter { it.areaId == a.id }) }
+    return listOf(TabDef("__all", "All", tiles)) + areaTabs
+}
 
 private val DEFAULT_DOMAINS = setOf("light", "switch", "fan", "climate", "cover", "lock", "scene", "camera")
 
@@ -119,7 +144,7 @@ private fun tileBg(e: EntityState): Color = when {
 }
 
 @Composable
-fun EntityTile(app: App, e: EntityState, enabled: Boolean, onDetails: () -> Unit) {
+fun EntityTile(app: App, e: EntityState, name: String, enabled: Boolean, onDetails: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(
         Modifier
@@ -130,19 +155,19 @@ fun EntityTile(app: App, e: EntityState, enabled: Boolean, onDetails: () -> Unit
             .then(if (e.domain == "camera") Modifier else Modifier.padding(12.dp))
     ) {
         when (e.domain) {
-            "climate" -> ClimateContent(e)
-            "camera" -> CameraContent(app, e)
-            else -> SimpleContent(e)
+            "climate" -> ClimateContent(e, name)
+            "camera" -> CameraContent(app, e, name)
+            else -> SimpleContent(e, name)
         }
     }
 }
 
 @Composable
-private fun SimpleContent(e: EntityState) {
+private fun SimpleContent(e: EntityState, name: String) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         DomainIcon(e)
         Column {
-            Text(e.name, color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stateText(e), color = stateColor(e), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -173,7 +198,7 @@ private fun Bulb(color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun ClimateContent(e: EntityState) {
+private fun ClimateContent(e: EntityState, name: String) {
     val current = e.attrDouble("current_temperature")
     val target = e.attrDouble("temperature")
     val action = e.attr("hvac_action")
@@ -181,7 +206,7 @@ private fun ClimateContent(e: EntityState) {
     val presets = e.attrList("preset_modes")
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(e.name, Modifier.weight(1f), color = C.Sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, Modifier.weight(1f), color = C.Sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (action != null) {
                 Text(pretty(action), color = if (action == "heating") C.Amber else C.Sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -218,7 +243,7 @@ private fun ClimateContent(e: EntityState) {
 }
 
 @Composable
-private fun CameraContent(app: App, e: EntityState) {
+private fun CameraContent(app: App, e: EntityState, name: String) {
     Box(Modifier.fillMaxSize()) {
         CameraImage(app, e, 10_000L, Modifier.fillMaxSize())
         Row(
@@ -228,7 +253,7 @@ private fun CameraContent(app: App, e: EntityState) {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(e.name, Modifier.weight(1f), color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(name, Modifier.weight(1f), color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 "LIVE",
                 Modifier

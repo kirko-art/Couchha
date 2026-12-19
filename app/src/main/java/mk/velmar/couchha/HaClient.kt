@@ -47,6 +47,18 @@ class HaClient(private val scope: CoroutineScope) {
     private val _location = MutableStateFlow("")
     val location: StateFlow<String> = _location
 
+    /** Layout from the HA dashboard, or null when there is none (labels are used then). */
+    private val _dashboard = MutableStateFlow<Dashboard?>(null)
+    val dashboard: StateFlow<Dashboard?> = _dashboard
+
+    /** A line for the setup screen about the dashboard. */
+    private val _dashboardNote = MutableStateFlow("")
+    val dashboardNote: StateFlow<String> = _dashboardNote
+
+    var dashboardPath: String = ""
+        private set
+    private val refetchJobs = HashMap<String, Job>()
+
     var baseUrl: String = ""
         private set
     private var token: String = ""
@@ -59,12 +71,15 @@ class HaClient(private val scope: CoroutineScope) {
     private var retryJob: Job? = null
     private var lastUpdate = 0L
 
-    fun configure(url: String, token: String) {
+    fun configure(url: String, token: String, dashboard: String) {
         stop()
         baseUrl = url.trim().trimEnd('/')
         this.token = token.trim()
+        dashboardPath = dashboard.trim().trim('/')
         _states.value = emptyMap()
         _registry.value = Registry()
+        _dashboard.value = null
+        _dashboardNote.value = ""
         if (baseUrl.isEmpty() || this.token.isEmpty()) {
             _status.value = ConnStatus(Conn.NOT_CONFIGURED)
             return
@@ -100,6 +115,8 @@ class HaClient(private val scope: CoroutineScope) {
     private fun stop() {
         gen++
         retryJob?.cancel()
+        refetchJobs.values.forEach { it.cancel() }
+        refetchJobs.clear()
         ws?.cancel()
         ws = null
         pending.clear()
@@ -181,7 +198,13 @@ class HaClient(private val scope: CoroutineScope) {
                 send(JSONObject().put("type", "config/area_registry/list"), "areas")
                 send(JSONObject().put("type", "config/label_registry/list"), "labels")
                 send(JSONObject().put("type", "get_config"), "config")
-                send(JSONObject().put("type", "subscribe_events").put("event_type", "state_changed"))
+                requestDashboard()
+                for (ev in listOf(
+                    "state_changed", "lovelace_updated", "entity_registry_updated",
+                    "device_registry_updated", "area_registry_updated", "label_registry_updated",
+                )) {
+                    send(JSONObject().put("type", "subscribe_events").put("event_type", ev))
+                }
                 _status.value = ConnStatus(Conn.CONNECTED, lastUpdate)
             }
 
@@ -194,7 +217,12 @@ class HaClient(private val scope: CoroutineScope) {
 
             "result" -> {
                 val kind = pending.remove(msg.optInt("id")) ?: return
-                if (msg.optBoolean("success")) onResult(kind, msg.opt("result"))
+                if (msg.optBoolean("success")) {
+                    onResult(kind, msg.opt("result"))
+                } else if (kind == "lovelace") {
+                    _dashboard.value = null
+                    _dashboardNote.value = "Dashboard \"$dashboardPath\" not found. Using labels."
+                }
             }
 
             "event" -> onEvent(msg.optJSONObject("event"))
@@ -258,11 +286,65 @@ class HaClient(private val scope: CoroutineScope) {
             }
 
             "config" -> _location.value = (result as? JSONObject)?.optString("location_name") ?: ""
+
+            "lovelace" -> {
+                val cfg = result as? JSONObject
+                val dash = cfg?.let { DashboardParser.parse(it) }
+                if (dash == null || (dash.tabs.isEmpty() && dash.quick.isEmpty())) {
+                    _dashboard.value = null
+                    _dashboardNote.value = "Dashboard \"$dashboardPath\" has no entity cards. Using labels."
+                } else {
+                    _dashboard.value = dash
+                    _dashboardNote.value =
+                        "Using dashboard \"$dashboardPath\": ${dash.tabs.size} tabs, ${dash.quick.size} quick cards."
+                }
+            }
+        }
+    }
+
+    private fun requestDashboard() {
+        if (dashboardPath.isEmpty()) {
+            _dashboard.value = null
+            _dashboardNote.value = "No dashboard set. Using labels."
+            return
+        }
+        send(JSONObject().put("type", "lovelace/config").put("url_path", dashboardPath).put("force", true), "lovelace")
+    }
+
+    /** Registry and dashboard edits come in bursts: wait a moment, then fetch once. */
+    private fun refetch(kind: String, request: () -> Unit) {
+        refetchJobs[kind]?.cancel()
+        refetchJobs[kind] = scope.launch {
+            delay(1_000)
+            if (_status.value.conn == Conn.CONNECTED) request()
         }
     }
 
     private fun onEvent(event: JSONObject?) {
-        val data = event?.optJSONObject("data") ?: return
+        if (event == null) return
+        when (event.optString("event_type")) {
+            "state_changed" -> onStateChanged(event)
+            "lovelace_updated" -> {
+                val path = event.optJSONObject("data")?.optString("url_path") ?: ""
+                if (path == dashboardPath) refetch("lovelace") { requestDashboard() }
+            }
+            "entity_registry_updated" -> refetch("entities") {
+                send(JSONObject().put("type", "config/entity_registry/list"), "entities")
+            }
+            "device_registry_updated" -> refetch("devices") {
+                send(JSONObject().put("type", "config/device_registry/list"), "devices")
+            }
+            "area_registry_updated" -> refetch("areas") {
+                send(JSONObject().put("type", "config/area_registry/list"), "areas")
+            }
+            "label_registry_updated" -> refetch("labels") {
+                send(JSONObject().put("type", "config/label_registry/list"), "labels")
+            }
+        }
+    }
+
+    private fun onStateChanged(event: JSONObject) {
+        val data = event.optJSONObject("data") ?: return
         val id = data.optString("entity_id")
         if (id.isEmpty()) return
         val newState = data.optJSONObject("new_state")

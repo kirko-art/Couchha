@@ -13,6 +13,6 @@ class App : Application() {
         super.onCreate()
         prefs = Prefs(this)
         ha = HaClient(MainScope())
-        ha.configure(prefs.url, prefs.token)
+        ha.configure(prefs.url, prefs.token, prefs.dashboard)
     }
 }

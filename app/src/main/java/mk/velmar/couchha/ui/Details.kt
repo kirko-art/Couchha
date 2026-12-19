@@ -21,7 +21,7 @@ import mk.velmar.couchha.EntityState
 import org.json.JSONObject
 
 @Composable
-fun DetailsDialog(app: App, e: EntityState, onDismiss: () -> Unit) {
+fun DetailsDialog(app: App, e: EntityState, name: String, onDismiss: () -> Unit) {
     val ha = app.ha
     if (e.domain == "camera") {
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -32,7 +32,7 @@ fun DetailsDialog(app: App, e: EntityState, onDismiss: () -> Unit) {
             ) {
                 CameraImage(app, e, 2_000L, Modifier.fillMaxSize())
                 Text(
-                    "${e.name}  ·  Back to close",
+                    "$name  ·  Back to close",
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(24.dp)
@@ -55,7 +55,7 @@ fun DetailsDialog(app: App, e: EntityState, onDismiss: () -> Unit) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(e.name, color = C.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(name, color = C.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text(stateText(e), color = C.Sub, fontSize = 15.sp)
 
             when (e.domain) {

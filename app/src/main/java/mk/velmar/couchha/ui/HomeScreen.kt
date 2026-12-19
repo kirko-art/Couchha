@@ -77,8 +77,13 @@ fun HomeScreen(
 
     val people = states.values.filter { it.domain == "person" }.sortedBy { it.name }
     val weather = states.values.filter { it.domain == "weather" }.minByOrNull { it.entityId }
-    val quick = remember(states, registry) {
-        states.values.filter { registry.hasLabel(it.entityId, "tv_quick") }.sortedBy { it.name }.take(4)
+    val dashboard by app.ha.dashboard.collectAsState()
+    // Quick cards: the dashboard's "home" view in order, else entities labelled tv_quick.
+    val quick: List<Pair<EntityState, String>> = remember(states, registry, dashboard) {
+        val fromDash = dashboard?.quick.orEmpty().mapNotNull { t -> states[t.entityId]?.let { it to (t.name ?: it.name) } }
+        fromDash.ifEmpty {
+            states.values.filter { registry.hasLabel(it.entityId, "tv_quick") }.sortedBy { it.name }.map { it to it.name }
+        }.take(4)
     }
     val connected = status.conn == Conn.CONNECTED
 
@@ -141,7 +146,7 @@ fun HomeScreen(
             ) {
                 Text("Home", color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    quick.forEach { e -> QuickCard(app, e, connected, onOpenHa) }
+                    quick.forEach { (e, name) -> QuickCard(app, e, name, connected, onOpenHa) }
                 }
             }
         }
@@ -260,7 +265,7 @@ fun StatusChip(status: ConnStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun QuickCard(app: App, e: EntityState, connected: Boolean, openHa: () -> Unit) {
+private fun QuickCard(app: App, e: EntityState, name: String, connected: Boolean, openHa: () -> Unit) {
     Column(
         Modifier
             .size(width = 120.dp, height = 62.dp)
@@ -270,7 +275,7 @@ private fun QuickCard(app: App, e: EntityState, connected: Boolean, openHa: () -
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(e.name, color = Color(0xFFC9C4D4), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, color = Color(0xFFC9C4D4), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val value = if (e.domain == "climate") {
             e.attrDouble("current_temperature")?.let { "${fmtNum(it)}°" } ?: pretty(e.state)
         } else stateText(e)

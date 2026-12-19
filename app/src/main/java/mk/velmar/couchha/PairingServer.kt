@@ -13,9 +13,12 @@ import kotlin.concurrent.thread
 /**
  * A tiny web page on the local network, served only while the setup screen is open,
  * so the address and token can be pasted on a phone instead of typed with a remote.
- * [onSave] is called on a background thread.
+ * [onSave] gets address, token and dashboard path, on a background thread.
  */
-class PairingServer(private val onSave: (String, String) -> Unit) {
+class PairingServer(
+    private val currentDashboard: String,
+    private val onSave: (String, String, String) -> Unit,
+) {
 
     companion object {
         const val PORT = 8765
@@ -89,8 +92,9 @@ class PairingServer(private val onSave: (String, String) -> Unit) {
                     val form = parseForm(String(body, 0, read, Charsets.UTF_8))
                     val url = form["url"].orEmpty().trim()
                     val token = form["token"].orEmpty().trim()
+                    val dashboard = form["dashboard"].orEmpty().trim()
                     if (url.isNotEmpty() && token.isNotEmpty()) {
-                        onSave(url, token)
+                        onSave(url, token, dashboard)
                         respond(out, page("Sent to the TV. You can close this page."))
                     } else {
                         respond(out, page("Both fields are needed."))
@@ -131,6 +135,9 @@ class PairingServer(private val onSave: (String, String) -> Unit) {
         out.flush()
     }
 
+    private fun htmlEscape(s: String) =
+        s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
     private fun page(message: String?): String = """
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -149,6 +156,8 @@ ${if (message != null) "<p>$message</p>" else ""}
 <input id="url" name="url" placeholder="http://homeassistant.local:8123" autocomplete="off">
 <label for="token">Long-lived access token</label>
 <input id="token" name="token" type="password" autocomplete="off">
+<label for="dashboard">Dashboard URL path (empty = use labels)</label>
+<input id="dashboard" name="dashboard" value="${htmlEscape(currentDashboard)}" autocomplete="off">
 <button type="submit">Send to TV</button>
 </form></body></html>
 """.trimIndent()

@@ -7,8 +7,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -39,14 +39,15 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
     val states by app.ha.states.collectAsState()
     val status by app.ha.status.collectAsState()
     val registry by app.ha.registry.collectAsState()
+    val dashboard by app.ha.dashboard.collectAsState()
     val now by rememberNow()
 
-    val tiles = remember(states, registry) { buildTiles(states, registry) }
-    val areaIds = tiles.mapNotNull { it.areaId }.toSet()
-    val areas = registry.areas.filter { it.id in areaIds }
+    val tabs = remember(states, registry, dashboard) { buildTabs(states, registry, dashboard) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = tiles.filter { selected == null || it.areaId == selected }
-    var details by remember { mutableStateOf<String?>(null) }
+    val current = tabs.firstOrNull { it.id == selected } ?: tabs.firstOrNull()
+    val shown = current?.tiles ?: emptyList()
+    val anyTiles = tabs.any { it.tiles.isNotEmpty() }
+    var details by remember { mutableStateOf<TileItem?>(null) }
     val connected = status.conn == Conn.CONNECTED
 
     val firstTab = remember { FocusRequester() }
@@ -69,11 +70,12 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(4.dp),
             ) {
-                item(key = "all") {
-                    TabChip("All", selected == null, Modifier.focusRequester(firstTab)) { selected = null }
-                }
-                items(areas, key = { it.id }) { a ->
-                    TabChip(a.name, selected == a.id) { selected = a.id }
+                itemsIndexed(tabs, key = { _, t -> t.id }) { i, t ->
+                    TabChip(
+                        t.title,
+                        t.id == current?.id,
+                        if (i == 0) Modifier.focusRequester(firstTab) else Modifier,
+                    ) { selected = t.id }
                 }
             }
             Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = C.Sub, fontSize = 13.sp)
@@ -86,10 +88,10 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
             Conn.AUTH_FAILED -> InfoBanner("Home Assistant rejected the token.", onSetup)
             Conn.NOT_CONFIGURED -> InfoBanner("Home Assistant is not set up yet.", onSetup)
             Conn.CONNECTING -> if (states.isEmpty()) Text("Connecting to Home Assistant…", color = C.Sub, fontSize = 14.sp)
-            Conn.CONNECTED -> if (tiles.isEmpty() && states.isNotEmpty()) {
+            Conn.CONNECTED -> if (!anyTiles && states.isNotEmpty()) {
                 Text(
-                    "Nothing to show yet. Give entities the label tv_launcher in Home Assistant, " +
-                        "or put lights, switches, climate, covers, locks, scenes and cameras in areas.",
+                    "Nothing to show yet. Make a dashboard called tv-launcher in Home Assistant " +
+                        "(one view per room), or give entities the label tv_launcher.",
                     color = C.Sub, fontSize = 14.sp,
                 )
             }
@@ -104,9 +106,17 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(6.dp),
         ) {
-            items(shown, key = { it.entityId }, span = { GridItemSpan(if (it.wide) 2 else 1) }) { t ->
+            itemsIndexed(
+                shown,
+                key = { i, t -> "$i:${t.entityId}" },
+                span = { _, t -> GridItemSpan(if (t.wide) 2 else 1) },
+            ) { _, t ->
                 val e = states[t.entityId]
-                if (e != null) EntityTile(app, e, connected) { details = e.entityId }
+                if (e != null) {
+                    EntityTile(app, e, t.name ?: e.name, connected) { details = t }
+                } else {
+                    MissingTile(t.name ?: t.entityId)
+                }
             }
         }
 
@@ -121,12 +131,28 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
 
     val d = details
     if (d != null) {
-        val e = states[d]
+        val e = states[d.entityId]
         if (e != null) {
-            DetailsDialog(app, e) { details = null }
+            DetailsDialog(app, e, d.name ?: e.name) { details = null }
         } else {
             LaunchedEffect(d) { details = null }
         }
+    }
+}
+
+@Composable
+private fun MissingTile(label: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(118.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(C.Surface)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Text(label, color = C.Sub, fontSize = 13.sp, maxLines = 1)
+        Text("Not found in Home Assistant", color = C.Sub, fontSize = 11.sp, maxLines = 1)
     }
 }
 

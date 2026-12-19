@@ -32,25 +32,29 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf(app.prefs.url.ifBlank { "http://homeassistant.local:8123" }) }
     var token by remember { mutableStateOf(app.prefs.token) }
+    var dashboard by remember { mutableStateOf(app.prefs.dashboard) }
+    val dashboardNote by app.ha.dashboardNote.collectAsState()
     var saved by remember { mutableStateOf(false) }
     val status by app.ha.status.collectAsState()
 
     val pairUrl = remember { PairingServer.localIp()?.let { "http://$it:${PairingServer.PORT}/" } }
     val qr = remember(pairUrl) { pairUrl?.let { qrBitmap(it) } }
 
-    fun save(u: String, t: String) {
+    fun save(u: String, t: String, d: String) {
         app.prefs.url = u.trim()
         app.prefs.token = t.trim()
-        app.ha.configure(u, t)
+        app.prefs.dashboard = d.trim()
+        app.ha.configure(u, t, d)
         saved = true
     }
 
     DisposableEffect(Unit) {
-        val server = PairingServer { u, t ->
+        val server = PairingServer(app.prefs.dashboard) { u, t, d ->
             scope.launch {
                 url = u
                 token = t
-                save(u, t)
+                dashboard = d
+                save(u, t, d)
             }
         }
         server.start()
@@ -60,7 +64,7 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     // Go back to the apps page once a new connection works.
     LaunchedEffect(saved, status.conn) {
         if (saved && status.conn == Conn.CONNECTED) {
-            delay(800)
+            delay(2500)
             onDone()
         }
     }
@@ -100,8 +104,13 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
             )
+            OutlinedTextField(
+                value = dashboard, onValueChange = { dashboard = it },
+                label = { Text("Dashboard URL path (empty = use labels)") }, singleLine = true, colors = colors,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionButton("Save and connect", accent = true, autoFocus = true) { save(url, token) }
+                ActionButton("Save and connect", accent = true, autoFocus = true) { save(url, token, dashboard) }
                 ActionButton("Back") { onDone() }
             }
             val message = when (status.conn) {
@@ -112,6 +121,9 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 Conn.NOT_CONFIGURED -> "Not set up yet."
             }
             Text(message, color = if (status.conn == Conn.CONNECTED) C.Green else C.Sub, fontSize = 14.sp)
+            if (status.conn == Conn.CONNECTED && dashboardNote.isNotBlank()) {
+                Text(dashboardNote, color = C.Sub, fontSize = 13.sp)
+            }
         }
         Column(
             Modifier.width(280.dp),
