@@ -18,6 +18,8 @@ import mk.velmar.couchha.App
 import mk.velmar.couchha.AppEntry
 import mk.velmar.couchha.AppsRepo
 import mk.velmar.couchha.Conn
+import mk.velmar.couchha.WatchItem
+import mk.velmar.couchha.WatchNext
 
 enum class Screen { HOME, HA, ALL_APPS, SETUP }
 
@@ -27,6 +29,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var favourites by remember { mutableStateOf(app.prefs.favourites) }
+    var keepWatching by remember { mutableStateOf<List<WatchItem>>(emptyList()) }
 
     LaunchedEffect(resumeTick) {
         val loaded = withContext(Dispatchers.IO) { AppsRepo.load(context) }
@@ -35,6 +38,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
             favourites = loaded.take(8).map { it.pkg }
             app.prefs.favourites = favourites
         }
+        keepWatching = withContext(Dispatchers.IO) { WatchNext.load(context, app.ha.imageClient) }
     }
     LaunchedEffect(homeTick) { screen = Screen.HOME }
 
@@ -64,6 +68,8 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                 Screen.HOME -> HomeScreen(
                     app = app,
                     dock = dock,
+                    keepWatching = keepWatching,
+                    onOpenWatch = { item -> WatchNext.open(context, item) },
                     homeTick = homeTick,
                     onOpenHa = {
                         screen = if (app.ha.status.value.conn == Conn.NOT_CONFIGURED) Screen.SETUP else Screen.HA

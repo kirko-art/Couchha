@@ -39,6 +39,21 @@ Google TV devices often don't; set it with:
 adb shell cmd package set-home-activity mk.velmar.couchha/.MainActivity
 ```
 
+## Keep watching
+
+Page 1 shows up to 10 shows you were part way through, newest first, from the "continue watching"
+rows that apps such as Netflix and YouTube keep for the Android TV home screen. OK opens the show in
+its app where you left off. Not every app keeps these rows.
+
+Reading other apps' rows needs one permission, granted once over ADB (Android 10 and later):
+
+```
+adb shell pm grant mk.velmar.couchha android.permission.READ_TV_LISTINGS
+```
+
+From Home Assistant: `androidtv.adb_command` with that command (without `adb shell`).
+Without it the row is simply hidden. The setup screen says whether it is on.
+
 ## Connect Home Assistant
 
 Open the house tile (or hold the Settings tile in the dock). Either type the address, a
@@ -92,7 +107,6 @@ location name. Label, area and dashboard changes are picked up live.
 
 ## Not in this version
 
-- "Keep watching" row (needs the TV provider's Watch Next API).
 - Video wallpapers or photo scenes — the scene is drawn in code.
 - The token is stored in the app's private preferences, not encrypted.
 - Camera tiles are snapshots (every 10 s on the tile, every 2 s full screen), not a live stream.
@@ -107,6 +121,7 @@ app/src/main/java/mk/velmar/couchha/
   HaModels.kt       entity, registry and connection models
   AppsRepo.kt       installed apps (TV apps first)
   PairingServer.kt  phone pairing page
+  WatchNext.kt      Keep watching: reads Android's Watch Next rows, opens a show
   ui/Launcher.kt    screen switching, dock favourites
   ui/Scene.kt       sky, clock, mountains
   ui/HomeScreen.kt  page 1

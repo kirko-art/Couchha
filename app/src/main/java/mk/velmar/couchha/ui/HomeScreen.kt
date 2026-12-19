@@ -38,6 +38,7 @@ import mk.velmar.couchha.AppEntry
 import mk.velmar.couchha.Conn
 import mk.velmar.couchha.ConnStatus
 import mk.velmar.couchha.EntityState
+import mk.velmar.couchha.WatchItem
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -55,6 +56,8 @@ private val WEATHER = mapOf(
 fun HomeScreen(
     app: App,
     dock: List<AppEntry>,
+    keepWatching: List<WatchItem>,
+    onOpenWatch: (WatchItem) -> Unit,
     homeTick: Int,
     onOpenHa: () -> Unit,
     onSetup: () -> Unit,
@@ -83,7 +86,7 @@ fun HomeScreen(
         val fromDash = dashboard?.quick.orEmpty().mapNotNull { t -> states[t.entityId]?.let { it to (t.name ?: it.name) } }
         fromDash.ifEmpty {
             states.values.filter { registry.hasLabel(it.entityId, "tv_quick") }.sortedBy { it.name }.map { it to it.name }
-        }.take(4)
+        }.take(if (keepWatching.isEmpty()) 4 else 3)
     }
     val connected = status.conn == Conn.CONNECTED
 
@@ -137,12 +140,33 @@ fun HomeScreen(
                 .padding(end = 30.dp, top = 24.dp)
         )
 
-        if (quick.isNotEmpty()) {
+        if (keepWatching.isNotEmpty()) {
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 42.dp, bottom = 136.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Keep watching", color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(
+                    Modifier.widthIn(max = 440.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
+                ) {
+                    itemsIndexed(keepWatching, key = { _, w -> w.id }) { _, w ->
+                        WatchCard(w, onFocus = { focusedLabel = w.appLabel }) { onOpenWatch(w) }
+                    }
+                }
+            }
+        }
+
+        if (quick.isNotEmpty()) {
+            Column(
+                Modifier
+                    .align(if (keepWatching.isEmpty()) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(start = 42.dp, end = 42.dp, bottom = 136.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = if (keepWatching.isEmpty()) Alignment.Start else Alignment.End,
             ) {
                 Text("Home", color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -203,6 +227,53 @@ fun HomeScreen(
                 }
             }
             PageDots(0)
+        }
+    }
+}
+
+@Composable
+private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .size(width = 210.dp, height = 70.dp)
+            .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.05f, onFocus = onFocus, onClick = onClick)
+            .background(C.Glass)
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(width = 86.dp, height = 54.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF5E5A7E))
+        ) {
+            val art = w.art
+            if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(w.appLabel.uppercase(), color = Color(0xFFC9C4D4), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(w.title, color = Color(0xFFF4F2F7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (w.subtitle != null) {
+                Text(w.subtitle, color = Color(0xFFC9C4D4), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val p = w.progress
+            if (p != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0x40FFFFFF))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(p)
+                            .fillMaxHeight()
+                            .background(Color.White)
+                    )
+                }
+            }
         }
     }
 }

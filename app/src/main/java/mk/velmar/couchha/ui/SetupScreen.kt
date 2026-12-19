@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 import mk.velmar.couchha.App
 import mk.velmar.couchha.Conn
 import mk.velmar.couchha.PairingServer
+import mk.velmar.couchha.WatchNext
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun SetupScreen(app: App, onDone: () -> Unit) {
@@ -124,6 +126,14 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             if (status.conn == Conn.CONNECTED && dashboardNote.isNotBlank()) {
                 Text(dashboardNote, color = C.Sub, fontSize = 13.sp)
             }
+            val context = LocalContext.current
+            val watchGranted = remember { WatchNext.granted(context) }
+            Text(
+                if (watchGranted) "Keep watching: on."
+                else "Keep watching is off. Turn it on once over ADB: " +
+                    "pm grant ${context.packageName} ${WatchNext.permission}",
+                color = C.Sub, fontSize = 12.sp,
+            )
         }
         Column(
             Modifier.width(280.dp),
