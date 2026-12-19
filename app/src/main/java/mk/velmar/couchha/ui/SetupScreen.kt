@@ -1,0 +1,148 @@
+package mk.velmar.couchha.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import mk.velmar.couchha.App
+import mk.velmar.couchha.Conn
+import mk.velmar.couchha.PairingServer
+
+@Composable
+fun SetupScreen(app: App, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf(app.prefs.url.ifBlank { "http://homeassistant.local:8123" }) }
+    var token by remember { mutableStateOf(app.prefs.token) }
+    var saved by remember { mutableStateOf(false) }
+    val status by app.ha.status.collectAsState()
+
+    val pairUrl = remember { PairingServer.localIp()?.let { "http://$it:${PairingServer.PORT}/" } }
+    val qr = remember(pairUrl) { pairUrl?.let { qrBitmap(it) } }
+
+    fun save(u: String, t: String) {
+        app.prefs.url = u.trim()
+        app.prefs.token = t.trim()
+        app.ha.configure(u, t)
+        saved = true
+    }
+
+    DisposableEffect(Unit) {
+        val server = PairingServer { u, t ->
+            scope.launch {
+                url = u
+                token = t
+                save(u, t)
+            }
+        }
+        server.start()
+        onDispose { server.stop() }
+    }
+
+    // Go back to the apps page once a new connection works.
+    LaunchedEffect(saved, status.conn) {
+        if (saved && status.conn == Conn.CONNECTED) {
+            delay(800)
+            onDone()
+        }
+    }
+
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = C.Text,
+        unfocusedTextColor = C.Text,
+        focusedBorderColor = C.Amber,
+        unfocusedBorderColor = C.Surface2,
+        focusedLabelColor = C.Amber,
+        unfocusedLabelColor = C.Sub,
+        cursorColor = C.Amber,
+    )
+
+    Row(
+        Modifier
+            .fillMaxSize()
+            .background(C.Bg)
+            .padding(40.dp),
+        horizontalArrangement = Arrangement.spacedBy(40.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Connect Home Assistant", color = C.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Enter the address and a long-lived access token (your HA profile, Security tab). " +
+                    "Or scan the code with a phone on the same network and paste them there.",
+                color = C.Sub, fontSize = 14.sp,
+            )
+            OutlinedTextField(
+                value = url, onValueChange = { url = it },
+                label = { Text("Address") }, singleLine = true, colors = colors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = token, onValueChange = { token = it },
+                label = { Text("Long-lived access token") }, singleLine = true, colors = colors,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionButton("Save and connect", accent = true, autoFocus = true) { save(url, token) }
+                ActionButton("Back") { onDone() }
+            }
+            val message = when (status.conn) {
+                Conn.CONNECTED -> "Connected to Home Assistant."
+                Conn.CONNECTING -> "Connecting…"
+                Conn.OFFLINE -> "Can't reach that address yet. Check it and the network. Retrying."
+                Conn.AUTH_FAILED -> "Home Assistant rejected the token."
+                Conn.NOT_CONFIGURED -> "Not set up yet."
+            }
+            Text(message, color = if (status.conn == Conn.CONNECTED) C.Green else C.Sub, fontSize = 14.sp)
+        }
+        Column(
+            Modifier.width(280.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (qr != null && pairUrl != null) {
+                Image(
+                    qr, "Pairing code",
+                    Modifier
+                        .size(240.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Text(pairUrl, color = C.Text, fontSize = 14.sp)
+                Text("Only open while this screen is shown.", color = C.Sub, fontSize = 12.sp)
+            } else {
+                Text("No network address found. Use the fields on the left.", color = C.Sub, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+private fun qrBitmap(text: String, size: Int = 480): ImageBitmap {
+    val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
+    val pixels = IntArray(size * size)
+    for (y in 0 until size) {
+        for (x in 0 until size) {
+            pixels[y * size + x] = if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        }
+    }
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    bmp.setPixels(pixels, 0, size, 0, 0, size, size)
+    return bmp.asImageBitmap()
+}

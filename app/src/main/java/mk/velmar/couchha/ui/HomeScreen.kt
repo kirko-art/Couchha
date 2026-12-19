@@ -1,0 +1,341 @@
+package mk.velmar.couchha.ui
+
+import android.text.format.DateFormat
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import mk.velmar.couchha.App
+import mk.velmar.couchha.AppEntry
+import mk.velmar.couchha.Conn
+import mk.velmar.couchha.ConnStatus
+import mk.velmar.couchha.EntityState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private val WEATHER = mapOf(
+    "clear-night" to "Clear", "cloudy" to "Cloudy", "exceptional" to "Exceptional", "fog" to "Fog",
+    "hail" to "Hail", "lightning" to "Thunder", "lightning-rainy" to "Thunderstorms",
+    "partlycloudy" to "Partly cloudy", "pouring" to "Heavy rain", "rainy" to "Rain",
+    "snowy" to "Snow", "snowy-rainy" to "Sleet", "sunny" to "Sunny", "windy" to "Windy",
+    "windy-variant" to "Windy",
+)
+
+@Composable
+fun HomeScreen(
+    app: App,
+    dock: List<AppEntry>,
+    homeTick: Int,
+    onOpenHa: () -> Unit,
+    onSetup: () -> Unit,
+    onAllApps: () -> Unit,
+    onSystemSettings: () -> Unit,
+    onLaunch: (AppEntry) -> Unit,
+    onToggleFav: (AppEntry) -> Unit,
+) {
+    val context = LocalContext.current
+    val states by app.ha.states.collectAsState()
+    val status by app.ha.status.collectAsState()
+    val registry by app.ha.registry.collectAsState()
+    val location by app.ha.location.collectAsState()
+    val now by rememberNow()
+    val minute = now / 60_000L
+    val is24 = remember { DateFormat.is24HourFormat(context) }
+    val time = remember(minute, is24) { SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(now)) }
+    val date = remember(minute) { SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(now)) }
+    val hour = remember(minute) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+
+    val people = states.values.filter { it.domain == "person" }.sortedBy { it.name }
+    val weather = states.values.filter { it.domain == "weather" }.minByOrNull { it.entityId }
+    val quick = remember(states, registry) {
+        states.values.filter { registry.hasLabel(it.entityId, "tv_quick") }.sortedBy { it.name }.take(4)
+    }
+    val connected = status.conn == Conn.CONNECTED
+
+    var focusedLabel by remember { mutableStateOf("") }
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(homeTick, dock.isNotEmpty()) {
+        delay(150)
+        runCatching { firstFocus.requestFocus() }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Scene(paletteForHour(hour), time)
+
+        if (people.isNotEmpty()) {
+            Row(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 30.dp, top = 24.dp)
+                    .glass(RoundedCornerShape(50))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                people.forEach { PersonChip(it) }
+            }
+        }
+
+        val line = buildString {
+            append(date)
+            if (location.isNotBlank()) append(" · ").append(location)
+            if (weather != null) {
+                append(" · ")
+                weather.attrDouble("temperature")?.let { append(fmtNum(it)).append("° ") }
+                append(WEATHER[weather.state] ?: pretty(weather.state))
+            }
+        }
+        Text(
+            line,
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 34.dp),
+            color = Color(0xFFF4F2F7),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(shadow = Shadow(Color(0x66000000), blurRadius = 8f)),
+        )
+
+        StatusChip(
+            status,
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 30.dp, top = 24.dp)
+        )
+
+        if (quick.isNotEmpty()) {
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 42.dp, bottom = 136.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Home", color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    quick.forEach { e -> QuickCard(app, e, connected, onOpenHa) }
+                }
+            }
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(focusedLabel, color = Color(0xFFF4F2F7), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Box(
+                Modifier
+                    .glass(RoundedCornerShape(20.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                LazyRow(
+                    Modifier.widthIn(max = 900.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    itemsIndexed(dock, key = { _, a -> a.pkg }) { i, a ->
+                        AppTile(
+                            a,
+                            if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                            onFocus = { focusedLabel = a.label },
+                            onLongClick = { onToggleFav(a) },
+                        ) { onLaunch(a) }
+                    }
+                    item(key = "ha") {
+                        UtilTile(
+                            C.Amber, Icons.Filled.Home, C.OnAmber, "Home Assistant",
+                            if (dock.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
+                            onFocus = { focusedLabel = "Home Assistant" },
+                            onLongClick = onSetup,
+                            onClick = onOpenHa,
+                        )
+                    }
+                    item(key = "all") {
+                        UtilTile(
+                            C.Surface2, Icons.Filled.MoreVert, C.Text, "All apps", Modifier,
+                            onFocus = { focusedLabel = "All apps" }, onLongClick = null, onClick = onAllApps,
+                        )
+                    }
+                    item(key = "settings") {
+                        UtilTile(
+                            C.Surface2, Icons.Filled.Settings, C.Text, "Settings", Modifier,
+                            onFocus = { focusedLabel = "Settings · hold for launcher setup" },
+                            onLongClick = onSetup, onClick = onSystemSettings,
+                        )
+                    }
+                }
+            }
+            PageDots(0)
+        }
+    }
+}
+
+@Composable
+private fun PersonChip(p: EntityState) {
+    val home = p.state == "home"
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (home) Color(0xFFF4F2F7) else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (home) Color(0xFF2DA44E) else Color(0xFF8B8799))
+        )
+        val where = when (p.state) {
+            "home" -> "Home"
+            "not_home" -> "Away"
+            else -> pretty(p.state)
+        }
+        Text(
+            "${p.name.substringBefore(' ')} · $where",
+            color = if (home) Color(0xFF16171F) else Color(0xFFD6D3DE),
+            fontSize = 12.sp,
+            fontWeight = if (home) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+fun StatusChip(status: ConnStatus, modifier: Modifier = Modifier) {
+    val (color, text) = when (status.conn) {
+        Conn.CONNECTED -> C.Green to "Home Assistant"
+        Conn.CONNECTING -> C.Amber to "Connecting…"
+        Conn.OFFLINE -> C.Red to "Home Assistant offline"
+        Conn.AUTH_FAILED -> C.Red to "Token rejected"
+        Conn.NOT_CONFIGURED -> C.Sub to "Home Assistant not set up"
+    }
+    Row(
+        modifier
+            .glass(RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(50))
+                .background(color)
+        )
+        Text(text, color = Color(0xFFF4F2F7), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun QuickCard(app: App, e: EntityState, connected: Boolean, openHa: () -> Unit) {
+    Column(
+        Modifier
+            .size(width = 120.dp, height = 62.dp)
+            .alpha(if (connected) 1f else 0.5f)
+            .tvClickable(RoundedCornerShape(14.dp), enabled = connected) { primaryAction(app, e, openHa) }
+            .background(C.Glass)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(e.name, color = Color(0xFFC9C4D4), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val value = if (e.domain == "climate") {
+            e.attrDouble("current_temperature")?.let { "${fmtNum(it)}°" } ?: pretty(e.state)
+        } else stateText(e)
+        Text(value, color = Color(0xFFF4F2F7), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+fun AppTile(
+    a: AppEntry,
+    modifier: Modifier = Modifier,
+    width: Dp = 96.dp,
+    star: Boolean = false,
+    onFocus: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .size(width = width, height = width * 9f / 16f)
+            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.1f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .background(C.Surface2),
+        contentAlignment = Alignment.Center,
+    ) {
+        val banner = a.banner
+        val icon = a.icon
+        when {
+            banner != null -> Image(banner, a.label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            icon != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(icon, null, Modifier.size(width * 0.28f))
+                Text(a.label, color = C.Text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            else -> Text(a.label, color = C.Text, fontSize = 11.sp, maxLines = 1)
+        }
+        if (star) {
+            Icon(
+                Icons.Filled.Star, null,
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(14.dp),
+                tint = C.Amber,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UtilTile(
+    bg: Color,
+    icon: ImageVector,
+    tint: Color,
+    label: String,
+    modifier: Modifier,
+    onFocus: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .size(54.dp)
+            .tvClickable(RoundedCornerShape(12.dp), focusScale = 1.1f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(26.dp), tint = tint)
+    }
+}
