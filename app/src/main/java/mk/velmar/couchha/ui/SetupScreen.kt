@@ -28,6 +28,7 @@ import mk.velmar.couchha.Conn
 import mk.velmar.couchha.PairingServer
 import mk.velmar.couchha.WatchNext
 import mk.velmar.couchha.HomeWatchService
+import mk.velmar.couchha.MediaWatchService
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
@@ -146,6 +147,12 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             val context = LocalContext.current
             val watchGranted = remember { WatchNext.granted(context) }
             val homeWatch = remember { HomeWatchService.enabled(context) }
+            val mediaWatch = remember { MediaWatchService.enabled(context) }
+            Text(
+                if (mediaWatch) "Keep watching from what plays: on."
+                else "Keep watching from what plays: off. Run Update app (script.couchha_update) to switch it on.",
+                color = C.Sub, fontSize = 12.sp,
+            )
             Text(
                 if (homeWatch) "Home button: opens Couch HA."
                 else "Home button: still opens Google's home. Run Update app (script.couchha_update) to switch the watcher on.",

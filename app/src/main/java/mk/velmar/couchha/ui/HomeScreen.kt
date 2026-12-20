@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -68,6 +69,8 @@ fun HomeScreen(
     keepTitle: String,
     onMoveApp: (String, Int) -> Unit,
     onOpenWatch: (WatchItem) -> Unit,
+    onRemoveWatch: (WatchItem) -> Unit,
+    onArrange: () -> Unit,
     homeTick: Int,
     onOpenHa: () -> Unit,
     onSetup: () -> Unit,
@@ -222,7 +225,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
                 ) {
                     itemsIndexed(keepWatching, key = { _, w -> w.id }) { _, w ->
-                        WatchCard(w, onFocus = { focusedLabel = w.appLabel }) { onOpenWatch(w) }
+                        WatchCard(w, onFocus = { focusedLabel = w.appLabel }, onLongClick = { onRemoveWatch(w) }) { onOpenWatch(w) }
                     }
                 }
             }
@@ -291,6 +294,12 @@ fun HomeScreen(
                             onClick = onOpenHa,
                         )
                     }
+                    item(key = "arrange") {
+                        UtilTile(
+                            C.Surface2, Icons.Filled.Edit, C.Text, "Arrange row", Modifier,
+                            onFocus = { focusedLabel = "Arrange the app row" }, onLongClick = null, onClick = onArrange,
+                        )
+                    }
                     item(key = "all") {
                         UtilTile(
                             C.Surface2, Icons.Filled.MoreVert, C.Text, "All apps", Modifier,
@@ -312,11 +321,11 @@ fun HomeScreen(
 }
 
 @Composable
-private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onLongClick: () -> Unit, onClick: () -> Unit) {
     Row(
         Modifier
             .size(width = 210.dp, height = 70.dp)
-            .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.05f, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.05f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(C.Glass)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

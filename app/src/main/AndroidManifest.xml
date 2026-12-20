@@ -58,6 +58,16 @@
         </activity>
 
         <service
+            android:name=".MediaWatchService"
+            android:exported="true"
+            android:label="@string/media_watch_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".HomeWatchService"
             android:exported="true"
             android:label="@string/home_watch_label"

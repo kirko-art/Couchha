@@ -20,8 +20,9 @@ import mk.velmar.couchha.AppsRepo
 import mk.velmar.couchha.Conn
 import mk.velmar.couchha.WatchItem
 import mk.velmar.couchha.WatchNext
+import mk.velmar.couchha.MediaHistory
 
-enum class Screen { HOME, HA, ALL_APPS, SETUP }
+enum class Screen { HOME, HA, ALL_APPS, SETUP, ARRANGE }
 
 @Composable
 fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
@@ -40,8 +41,10 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
             app.prefs.favourites = favourites
         }
         val watchNext = withContext(Dispatchers.IO) { WatchNext.load(context, app.ha.imageClient) }
-        if (watchNext.isNotEmpty()) {
-            keepWatching = watchNext
+        val played = withContext(Dispatchers.IO) { MediaHistory.items(context) }
+        val combined = (watchNext + played).distinctBy { it.pkg + "|" + it.title.lowercase() }.take(10)
+        if (combined.isNotEmpty()) {
+            keepWatching = combined
             keepTitle = "Keep watching"
         } else {
             keepWatching = withContext(Dispatchers.IO) { WatchNext.recentApps(context, loaded) }
@@ -92,6 +95,11 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                     keepTitle = keepTitle,
                     onMoveApp = moveFav,
                     onOpenWatch = { item -> WatchNext.open(context, item) },
+                    onRemoveWatch = { item ->
+                        MediaHistory.remove(context, item.pkg, item.title)
+                        keepWatching = keepWatching.filterNot { it.id == item.id }
+                    },
+                    onArrange = { screen = Screen.ARRANGE },
                     homeTick = homeTick,
                     onOpenHa = {
                         screen = if (app.ha.status.value.conn == Conn.NOT_CONFIGURED) Screen.SETUP else Screen.HA
@@ -111,6 +119,13 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                 Screen.HA -> HaScreen(app, onSetup = { screen = Screen.SETUP })
                 Screen.ALL_APPS -> AllAppsScreen(apps, favourites, launch, toggleFav)
                 Screen.SETUP -> SetupScreen(app) { screen = Screen.HOME }
+                Screen.ARRANGE -> ArrangeScreen(
+                    dock = dock,
+                    onMove = moveFav,
+                    onRemove = toggleFav,
+                    onAddApps = { screen = Screen.ALL_APPS },
+                    onDone = { screen = Screen.HOME },
+                )
             }
         }
     }

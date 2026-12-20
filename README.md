@@ -85,6 +85,17 @@ When no app keeps Watch Next rows, the row shows **Recently opened** apps instea
 adb shell appops set mk.velmar.couchha GET_USAGE_STATS allow
 ```
 
+### Keep watching from what plays
+
+Most apps on this Philips keep no Watch Next rows, so Couch HA also remembers what plays: while an
+app plays something, its media session gives the app, the title and usually a picture. The last 20
+are kept on the TV; OK opens the app, hold OK (or Menu) removes a card. Needs notification-listener
+access, granted once over ADB (the update script does it):
+
+```
+cmd notification allow_listener mk.velmar.couchha/mk.velmar.couchha.MediaWatchService
+```
+
 ## Connect Home Assistant
 
 Open the house tile (or hold the Settings tile in the dock). Either type the address, a
@@ -135,6 +146,7 @@ location name. Label, area and dashboard changes are picked up live.
   cover open/stop/close, lock/unlock, full-screen camera.
 - Unlocking and climate changes always go through the details sheet.
 - Back: returns to the apps page. In All apps, hold OK to add/remove an app from the row.
+- **Arrange row** tile (pencil) in the dock: each app with ◀ Left, Right ▶ and Remove buttons, plus Add apps.
 - Move an app in the bottom row: hold OK (or press Menu) on it, then Left/Right moves it.
   OK or Back finishes; Menu removes it from the row.
 
