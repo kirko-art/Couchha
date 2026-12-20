@@ -146,7 +146,9 @@ location name. Label, area and dashboard changes are picked up live.
   cover open/stop/close, lock/unlock, full-screen camera.
 - Unlocking and climate changes always go through the details sheet.
 - Back: returns to the apps page. In All apps, hold OK to add/remove an app from the row.
-- **Arrange row** tile (pencil) in the dock: each app with ◀ Left, Right ▶ and Remove buttons, plus Add apps.
+- **Arrange row** tile (pencil) in the dock: every action is a plain OK press. Apps in the row have
+  ◀ / ▶ / Remove; the other apps have Add. A QR code opens the same list on your phone
+  (`http://<tv-ip>:8765/apps`, same Wi-Fi), where ↑ ↓ ✕ + change the row and the TV updates at once.
 - Move an app in the bottom row: hold OK (or press Menu) on it, then Left/Right moves it.
   OK or Back finishes; Menu removes it from the row.
 

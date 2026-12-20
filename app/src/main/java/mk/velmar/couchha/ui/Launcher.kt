@@ -29,16 +29,16 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     val context = LocalContext.current
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
-    var favourites by remember { mutableStateOf(app.prefs.favourites) }
+    val favourites by app.favourites.collectAsState()
     var keepWatching by remember { mutableStateOf<List<WatchItem>>(emptyList()) }
     var keepTitle by remember { mutableStateOf("Keep watching") }
 
     LaunchedEffect(resumeTick) {
         val loaded = withContext(Dispatchers.IO) { AppsRepo.load(context) }
         apps = loaded
+        app.apps.value = loaded
         if (!app.prefs.hasFavourites && loaded.isNotEmpty()) {
-            favourites = loaded.take(8).map { it.pkg }
-            app.prefs.favourites = favourites
+            app.setFavourites(loaded.take(8).map { it.pkg })
         }
         val watchNext = withContext(Dispatchers.IO) { WatchNext.load(context, app.ha.imageClient) }
         val played = withContext(Dispatchers.IO) { MediaHistory.items(context) }
@@ -65,8 +65,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
         }
     }
     val toggleFav: (AppEntry) -> Unit = { a ->
-        favourites = if (a.pkg in favourites) favourites - a.pkg else favourites + a.pkg
-        app.prefs.favourites = favourites
+        app.setFavourites(if (a.pkg in favourites) favourites - a.pkg else favourites + a.pkg)
     }
     // Moves an app one place left (-1) or right (+1) in the dock row.
     val moveFav: (String, Int) -> Unit = { pkg, delta ->
@@ -76,8 +75,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
         if (i >= 0 && j in list.indices) {
             list.removeAt(i)
             list.add(j, pkg)
-            favourites = list
-            app.prefs.favourites = list
+            app.setFavourites(list)
         }
     }
 
@@ -121,6 +119,8 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                 Screen.SETUP -> SetupScreen(app) { screen = Screen.HOME }
                 Screen.ARRANGE -> ArrangeScreen(
                     dock = dock,
+                    others = apps.filter { it.pkg !in favourites },
+                    onAdd = { a -> app.setFavourites(favourites + a.pkg) },
                     onMove = moveFav,
                     onRemove = toggleFav,
                     onAddApps = { screen = Screen.ALL_APPS },

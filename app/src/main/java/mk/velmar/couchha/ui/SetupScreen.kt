@@ -25,7 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mk.velmar.couchha.App
 import mk.velmar.couchha.Conn
-import mk.velmar.couchha.PairingServer
+import mk.velmar.couchha.LocalServer
 import mk.velmar.couchha.WatchNext
 import mk.velmar.couchha.HomeWatchService
 import mk.velmar.couchha.MediaWatchService
@@ -42,7 +42,7 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     var updateNote by remember { mutableStateOf("") }
     val status by app.ha.status.collectAsState()
 
-    val pairUrl = remember { PairingServer.localIp()?.let { "http://$it:${PairingServer.PORT}/" } }
+    val pairUrl = remember { LocalServer.url("/") }
     val qr = remember(pairUrl) { pairUrl?.let { qrBitmap(it) } }
 
     fun save(u: String, t: String, d: String) {
@@ -54,7 +54,9 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     }
 
     DisposableEffect(Unit) {
-        val server = PairingServer(app.prefs.dashboard) { u, t, d ->
+        // The phone page's Home Assistant form works only while this screen is open.
+        app.server.setupDashboard = app.prefs.dashboard
+        app.server.onSetup = { u, t, d ->
             scope.launch {
                 url = u
                 token = t
@@ -62,8 +64,7 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 save(u, t, d)
             }
         }
-        server.start()
-        onDispose { server.stop() }
+        onDispose { app.server.onSetup = null }
     }
 
     // Go back to the apps page once a new connection works.
@@ -186,7 +187,7 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     }
 }
 
-private fun qrBitmap(text: String, size: Int = 480): ImageBitmap {
+fun qrBitmap(text: String, size: Int = 480): ImageBitmap {
     val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
     val pixels = IntArray(size * size)
     for (y in 0 until size) {
