@@ -17,7 +17,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Release key
+        env:
+          KEYSTORE_B64: ${{ secrets.COUCHHA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > release.jks; else echo "::warning::No COUCHHA_KEYSTORE_B64 secret: signing with a throwaway debug key"; fi
       - name: Build
+        env:
+          COUCHHA_KEYSTORE_PASSWORD: ${{ secrets.COUCHHA_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -29,7 +36,7 @@ jobs:
       # Every build on main becomes the latest release, so Home Assistant can always fetch
       # https://github.com/<owner>/<repo>/releases/latest/download/couchha.apk
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && hashFiles('release.jks') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

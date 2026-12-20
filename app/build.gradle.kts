@@ -18,12 +18,25 @@ android {
         versionName = "0.2.$build"
     }
 
+    // One fixed release key (CI decodes it from the repo secrets), so every build installs
+    // over the previous one. Without it the build falls back to the runner's debug key.
+    val keystoreFile = rootProject.file("release.jks")
+    val keystorePassword = System.getenv("COUCHHA_KEYSTORE_PASSWORD")
+    signingConfigs {
+        if (keystoreFile.exists() && !keystorePassword.isNullOrEmpty()) {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = keystorePassword
+                keyAlias = "couchha"
+                keyPassword = keystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the APK installs by sideloading.
-            // Replace with your own keystore before distributing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
