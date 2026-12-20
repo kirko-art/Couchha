@@ -123,7 +123,6 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                     onAdd = { a -> app.setFavourites(favourites + a.pkg) },
                     onMove = moveFav,
                     onRemove = toggleFav,
-                    onAddApps = { screen = Screen.ALL_APPS },
                     onDone = { screen = Screen.HOME },
                 )
             }
