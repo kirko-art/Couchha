@@ -12,8 +12,10 @@ android {
         applicationId = "mk.velmar.couchha"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI build number, so every published APK installs over the previous one.
+        val build = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = build
+        versionName = "0.2.$build"
     }
 
     buildTypes {

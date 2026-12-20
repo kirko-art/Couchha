@@ -37,6 +37,7 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     var dashboard by remember { mutableStateOf(app.prefs.dashboard) }
     val dashboardNote by app.ha.dashboardNote.collectAsState()
     var saved by remember { mutableStateOf(false) }
+    var updateNote by remember { mutableStateOf("") }
     val status by app.ha.status.collectAsState()
 
     val pairUrl = remember { PairingServer.localIp()?.let { "http://$it:${PairingServer.PORT}/" } }
@@ -90,6 +91,14 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Connect Home Assistant", color = C.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            val version = remember {
+                try {
+                    app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
+                } catch (e: Exception) {
+                    ""
+                }
+            }
+            Text("Couch HA $version", color = C.Sub, fontSize = 12.sp)
             Text(
                 "Enter the address and a long-lived access token (your HA profile, Security tab). " +
                     "Or scan the code with a phone on the same network and paste them there.",
@@ -114,7 +123,14 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionButton("Save and connect", accent = true, autoFocus = true) { save(url, token, dashboard) }
                 ActionButton("Back") { onDone() }
+                if (status.conn == Conn.CONNECTED) {
+                    ActionButton("Update app") {
+                        app.ha.call("script", "turn_on", "script.couchha_update")
+                        updateNote = "Update started from Home Assistant. The launcher restarts when it is installed (about 2 minutes)."
+                    }
+                }
             }
+            if (updateNote.isNotEmpty()) Text(updateNote, color = C.Amber, fontSize = 13.sp)
             val message = when (status.conn) {
                 Conn.CONNECTED -> "Connected to Home Assistant."
                 Conn.CONNECTING -> "Connecting…"

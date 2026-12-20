@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,7 +21,21 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk couchha.apk
       - uses: actions/upload-artifact@v4
         with:
           name: CouchHA-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: couchha.apk
+      # Every build on main becomes the latest release, so Home Assistant can always fetch
+      # https://github.com/<owner>/<repo>/releases/latest/download/couchha.apk
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" couchha.apk \
+            --title "Couch HA 0.2.${GITHUB_RUN_NUMBER}" \
+            --notes "$(git log -1 --pretty=%B)" \
+            --target "$GITHUB_SHA" \
+            --latest

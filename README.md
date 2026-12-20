@@ -25,6 +25,15 @@ The release APK is signed with the debug key so it sideloads; use your own keyst
 
 Stack: Kotlin 2.0, Jetpack Compose (BOM 2024.09), AGP 8.5, Gradle 8.9, minSdk 26, OkHttp WebSocket, ZXing for the QR code.
 
+## Updates from Home Assistant
+
+Every push to `main` publishes the APK as the latest GitHub release:
+`https://github.com/kirko-art/Couchha/releases/latest/download/couchha.apk` (the repo must be public).
+
+The Home Assistant script `script.couchha_update` downloads it with the Downloader integration,
+pushes it to the TV over ADB, installs it, grants Keep watching and usage access, keeps Couch HA as
+the home screen and restarts it. Run it from HA, or press **Update app** on the launcher's setup screen.
+
 ## Install and make it the home screen
 
 ```
