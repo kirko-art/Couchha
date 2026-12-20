@@ -2,6 +2,7 @@ package mk.velmar.couchha.ui
 
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     val favourites by app.favourites.collectAsState()
     var keepWatching by remember { mutableStateOf<List<WatchItem>>(emptyList()) }
     var keepTitle by remember { mutableStateOf("Keep watching") }
+    var optionsFor by remember { mutableStateOf<AppEntry?>(null) }
 
     LaunchedEffect(resumeTick) {
         val loaded = withContext(Dispatchers.IO) { AppsRepo.load(context) }
@@ -98,6 +100,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                         keepWatching = keepWatching.filterNot { it.id == item.id }
                     },
                     onArrange = { screen = Screen.ARRANGE },
+                    onAppOptions = { optionsFor = it },
                     homeTick = homeTick,
                     onOpenHa = {
                         screen = if (app.ha.status.value.conn == Conn.NOT_CONFIGURED) Screen.SETUP else Screen.HA
@@ -115,7 +118,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                 )
 
                 Screen.HA -> HaScreen(app, onSetup = { screen = Screen.SETUP })
-                Screen.ALL_APPS -> AllAppsScreen(apps, favourites, launch, toggleFav)
+                Screen.ALL_APPS -> AllAppsScreen(apps, favourites, launch, toggleFav) { optionsFor = it }
                 Screen.SETUP -> SetupScreen(app) { screen = Screen.HOME }
                 Screen.ARRANGE -> ArrangeScreen(
                     dock = dock,
@@ -124,6 +127,35 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                     onMove = moveFav,
                     onRemove = toggleFav,
                     onDone = { screen = Screen.HOME },
+                )
+            }
+            val o = optionsFor
+            if (o != null) {
+                val pos = favourites.indexOf(o.pkg).takeIf { it >= 0 && dock.any { d -> d.pkg == o.pkg } }
+                AppOptionsDialog(
+                    a = o,
+                    position = dock.indexOfFirst { it.pkg == o.pkg }.takeIf { pos != null && it >= 0 },
+                    rowSize = dock.size,
+                    onOpen = {
+                        optionsFor = null
+                        launch(o)
+                    },
+                    onMove = { d -> moveFav(o.pkg, d) },
+                    onToggleRow = {
+                        toggleFav(o)
+                        optionsFor = null
+                    },
+                    onAppInfo = {
+                        optionsFor = null
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + o.pkg))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (e: Exception) {
+                        }
+                    },
+                    onDismiss = { optionsFor = null },
                 )
             }
         }

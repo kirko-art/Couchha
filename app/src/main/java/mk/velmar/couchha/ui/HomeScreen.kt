@@ -71,6 +71,7 @@ fun HomeScreen(
     onOpenWatch: (WatchItem) -> Unit,
     onRemoveWatch: (WatchItem) -> Unit,
     onArrange: () -> Unit,
+    onAppOptions: (AppEntry) -> Unit,
     homeTick: Int,
     onOpenHa: () -> Unit,
     onSetup: () -> Unit,
@@ -278,11 +279,7 @@ fun HomeScreen(
                                 if (movingPkg != null && movingPkg != a.pkg) movingPkg = null
                                 focusedLabel = if (movingPkg == a.pkg) moveHint else a.label
                             },
-                            onLongClick = {
-                                movingPkg = a.pkg
-                                sawOkDown = false
-                                focusedLabel = moveHint
-                            },
+                            onLongClick = { onAppOptions(a) },
                         ) { onLaunch(a) }
                     }
                     item(key = "ha") {

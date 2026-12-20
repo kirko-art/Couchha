@@ -149,8 +149,8 @@ location name. Label, area and dashboard changes are picked up live.
 - **Arrange row** tile (pencil) in the dock: every action is a plain OK press. Apps in the row have
   ◀ / ▶ / Remove; the other apps have Add. A QR code opens the same list on your phone
   (`http://<tv-ip>:8765/apps`, same Wi-Fi), where ↑ ↓ ✕ + change the row and the TV updates at once.
-- Move an app in the bottom row: hold OK (or press Menu) on it, then Left/Right moves it.
-  OK or Back finishes; Menu removes it from the row.
+- Hold OK (or press Menu) on an app, in the row or in All apps: options menu with Open,
+  Move left / Move right, Add to / Remove from row and App info.
 
 ## Not in this version
 

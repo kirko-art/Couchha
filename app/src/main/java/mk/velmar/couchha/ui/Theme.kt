@@ -70,6 +70,8 @@ fun Modifier.tvClickable(
     onClick: () -> Unit,
 ): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    // Long press of OK, detected from the key repeats the remote sends while OK is held.
+    var longFired by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) focusScale else 1f, label = "focusScale")
     this
         .graphicsLayer {
@@ -83,14 +85,33 @@ fun Modifier.tvClickable(
             if (it.isFocused) onFocus?.invoke()
         }
         .onPreviewKeyEvent { e ->
-            if (onLongClick != null && enabled && e.key == Key.Menu && e.type == KeyEventType.KeyUp) {
-                onLongClick()
-                true
-            } else {
-                false
+            val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+            when {
+                onLongClick == null || !enabled -> false
+                e.key == Key.Menu && e.type == KeyEventType.KeyUp -> {
+                    onLongClick()
+                    true
+                }
+                ok && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> {
+                    longFired = false
+                    false // the press itself goes on to the click handler
+                }
+                ok && e.type == KeyEventType.KeyDown -> {
+                    // Held: Android repeats KeyDown. The first repeat (about half a second) is a long press.
+                    if (!longFired) {
+                        longFired = true
+                        onLongClick()
+                    }
+                    true
+                }
+                ok && e.type == KeyEventType.KeyUp && longFired -> {
+                    longFired = false
+                    true // swallow the release so the app doesn't also open
+                }
+                else -> false
             }
         }
-        .combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick)
+        .combinedClickable(enabled = enabled, onClick = onClick)
 }
 
 fun Modifier.glass(shape: Shape): Modifier =

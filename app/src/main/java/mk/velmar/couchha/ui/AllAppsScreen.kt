@@ -26,6 +26,7 @@ fun AllAppsScreen(
     favourites: List<String>,
     onLaunch: (AppEntry) -> Unit,
     onToggleFav: (AppEntry) -> Unit,
+    onAppOptions: (AppEntry) -> Unit = onToggleFav,
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(apps.isNotEmpty()) {
@@ -42,7 +43,7 @@ fun AllAppsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("All apps", color = C.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text("Hold OK or Menu to add to or remove from the row", color = C.Sub, fontSize = 13.sp)
+            Text("Hold OK for options: add to the row, move, app info", color = C.Sub, fontSize = 13.sp)
         }
         LazyVerticalGrid(
             GridCells.Fixed(6),
@@ -58,7 +59,7 @@ fun AllAppsScreen(
                         if (i == 0) Modifier.focusRequester(first) else Modifier,
                         width = 124.dp,
                         star = a.pkg in favourites,
-                        onLongClick = { onToggleFav(a) },
+                        onLongClick = { onAppOptions(a) },
                     ) { onLaunch(a) }
                     Text(a.label, color = C.Sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
