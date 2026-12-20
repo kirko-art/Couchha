@@ -34,6 +34,22 @@ The Home Assistant script `script.couchha_update` downloads it with the Download
 pushes it to the TV over ADB, installs it, grants Keep watching and usage access, keeps Couch HA as
 the home screen and restarts it. Run it from HA, or press **Update app** on the launcher's setup screen.
 
+## Home button
+
+Android TV keeps sending Home to Google's launcher even when another launcher is set as default.
+Couch HA's **Home button watcher** (an accessibility service that only listens for Google's
+launcher coming to the front and reads no screen content) switches straight back to Couch HA.
+`script.couchha_update` switches it on over ADB:
+
+```
+s=mk.velmar.couchha/mk.velmar.couchha.HomeWatchService
+settings put secure enabled_accessibility_services "$(settings get secure enabled_accessibility_services):$s"
+settings put secure accessibility_enabled 1
+appops set mk.velmar.couchha SYSTEM_ALERT_WINDOW allow
+```
+
+To turn it off: Settings → Accessibility on the TV, or remove it from that list.
+
 ## Install and make it the home screen
 
 ```

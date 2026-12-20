@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Couch HA</string>
+    <string name="home_watch_label">Couch HA Home button</string>
+    <string name="home_watch_description">Brings Couch HA back when the TV opens Google\'s home screen, so the Home button opens Couch HA. Reads no screen content.</string>
 </resources>
