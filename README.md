@@ -52,7 +52,13 @@ adb shell pm grant mk.velmar.couchha android.permission.READ_TV_LISTINGS
 ```
 
 From Home Assistant: `androidtv.adb_command` with that command (without `adb shell`).
-Without it the row is simply hidden. The setup screen says whether it is on.
+Without it the row is simply hidden. The setup screen says whether it is on and how many rows it found.
+
+When no app keeps Watch Next rows, the row shows **Recently opened** apps instead. That needs usage access, also granted once:
+
+```
+adb shell appops set mk.velmar.couchha GET_USAGE_STATS allow
+```
 
 ## Connect Home Assistant
 
@@ -104,6 +110,8 @@ location name. Label, area and dashboard changes are picked up live.
   cover open/stop/close, lock/unlock, full-screen camera.
 - Unlocking and climate changes always go through the details sheet.
 - Back: returns to the apps page. In All apps, hold OK to add/remove an app from the row.
+- Move an app in the bottom row: hold OK (or press Menu) on it, then Left/Right moves it.
+  OK or Back finishes; Menu removes it from the row.
 
 ## Not in this version
 

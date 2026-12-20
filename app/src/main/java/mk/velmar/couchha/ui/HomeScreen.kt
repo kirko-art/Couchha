@@ -6,6 +6,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -57,6 +65,8 @@ fun HomeScreen(
     app: App,
     dock: List<AppEntry>,
     keepWatching: List<WatchItem>,
+    keepTitle: String,
+    onMoveApp: (String, Int) -> Unit,
     onOpenWatch: (WatchItem) -> Unit,
     homeTick: Int,
     onOpenHa: () -> Unit,
@@ -91,6 +101,64 @@ fun HomeScreen(
     val connected = status.conn == Conn.CONNECTED
 
     var focusedLabel by remember { mutableStateOf("") }
+
+    // Move mode: hold OK (or press Menu) on a dock app, then Left/Right moves it,
+    // OK or Back finishes, Menu removes it from the row.
+    var movingPkg by remember { mutableStateOf<String?>(null) }
+    var sawOkDown by remember { mutableStateOf(false) }
+    val moveHint = "◀ ▶ move   ·   OK done   ·   Menu remove from row"
+    val dockState = rememberLazyListState()
+    LaunchedEffect(dock, movingPkg) {
+        val p = movingPkg ?: return@LaunchedEffect
+        val i = dock.indexOfFirst { it.pkg == p }
+        if (i < 0) return@LaunchedEffect
+        val info = dockState.layoutInfo
+        val fully = info.visibleItemsInfo.any {
+            it.index == i && it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset
+        }
+        if (!fully) dockState.animateScrollToItem((i - 1).coerceAtLeast(0))
+    }
+
+    fun moveKey(e: KeyEvent, a: AppEntry): Boolean {
+        val down = e.type == KeyEventType.KeyDown
+        val up = e.type == KeyEventType.KeyUp
+        when (e.key) {
+            Key.DirectionLeft -> {
+                if (down) onMoveApp(a.pkg, -1)
+                return true
+            }
+            Key.DirectionRight -> {
+                if (down) onMoveApp(a.pkg, 1)
+                return true
+            }
+            Key.DirectionUp, Key.DirectionDown -> return true
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                // The release of the long press that started move mode must not end it.
+                if (down && e.nativeKeyEvent.repeatCount == 0) sawOkDown = true
+                if (up && sawOkDown) {
+                    movingPkg = null
+                    sawOkDown = false
+                    focusedLabel = a.label
+                }
+                return true
+            }
+            Key.Back, Key.Escape -> {
+                if (up) {
+                    movingPkg = null
+                    focusedLabel = a.label
+                }
+                return true
+            }
+            Key.Menu -> {
+                if (up) {
+                    movingPkg = null
+                    onToggleFav(a)
+                }
+                return true
+            }
+            else -> return false
+        }
+    }
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(homeTick, dock.isNotEmpty()) {
         delay(150)
@@ -147,7 +215,7 @@ fun HomeScreen(
                     .padding(start = 42.dp, bottom = 136.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Keep watching", color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(keepTitle, color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(
                     Modifier.widthIn(max = 440.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -190,16 +258,28 @@ fun HomeScreen(
             ) {
                 LazyRow(
                     Modifier.widthIn(max = 900.dp),
+                    state = dockState,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     itemsIndexed(dock, key = { _, a -> a.pkg }) { i, a ->
+                        val moving = movingPkg == a.pkg
                         AppTile(
                             a,
-                            if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                            onFocus = { focusedLabel = a.label },
-                            onLongClick = { onToggleFav(a) },
+                            Modifier
+                                .then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                                .then(if (moving) Modifier.onPreviewKeyEvent { e -> moveKey(e, a) } else Modifier)
+                                .then(if (moving) Modifier.border(3.dp, C.Amber, RoundedCornerShape(12.dp)) else Modifier),
+                            onFocus = {
+                                if (movingPkg != null && movingPkg != a.pkg) movingPkg = null
+                                focusedLabel = if (movingPkg == a.pkg) moveHint else a.label
+                            },
+                            onLongClick = {
+                                movingPkg = a.pkg
+                                sawOkDown = false
+                                focusedLabel = moveHint
+                            },
                         ) { onLaunch(a) }
                     }
                     item(key = "ha") {

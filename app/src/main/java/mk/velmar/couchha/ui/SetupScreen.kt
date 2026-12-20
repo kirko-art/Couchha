@@ -129,7 +129,7 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             val context = LocalContext.current
             val watchGranted = remember { WatchNext.granted(context) }
             Text(
-                if (watchGranted) "Keep watching: on."
+                if (watchGranted) "Keep watching: on. ${WatchNext.note}"
                 else "Keep watching is off. Turn it on once over ADB: " +
                     "pm grant ${context.packageName} ${WatchNext.permission}",
                 color = C.Sub, fontSize = 12.sp,

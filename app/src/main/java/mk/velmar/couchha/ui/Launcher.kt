@@ -30,6 +30,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var favourites by remember { mutableStateOf(app.prefs.favourites) }
     var keepWatching by remember { mutableStateOf<List<WatchItem>>(emptyList()) }
+    var keepTitle by remember { mutableStateOf("Keep watching") }
 
     LaunchedEffect(resumeTick) {
         val loaded = withContext(Dispatchers.IO) { AppsRepo.load(context) }
@@ -38,7 +39,14 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
             favourites = loaded.take(8).map { it.pkg }
             app.prefs.favourites = favourites
         }
-        keepWatching = withContext(Dispatchers.IO) { WatchNext.load(context, app.ha.imageClient) }
+        val watchNext = withContext(Dispatchers.IO) { WatchNext.load(context, app.ha.imageClient) }
+        if (watchNext.isNotEmpty()) {
+            keepWatching = watchNext
+            keepTitle = "Keep watching"
+        } else {
+            keepWatching = withContext(Dispatchers.IO) { WatchNext.recentApps(context, loaded) }
+            keepTitle = "Recently opened"
+        }
     }
     LaunchedEffect(homeTick) { screen = Screen.HOME }
 
@@ -57,6 +65,18 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
         favourites = if (a.pkg in favourites) favourites - a.pkg else favourites + a.pkg
         app.prefs.favourites = favourites
     }
+    // Moves an app one place left (-1) or right (+1) in the dock row.
+    val moveFav: (String, Int) -> Unit = { pkg, delta ->
+        val list = dock.map { it.pkg }.toMutableList()
+        val i = list.indexOf(pkg)
+        val j = i + delta
+        if (i >= 0 && j in list.indices) {
+            list.removeAt(i)
+            list.add(j, pkg)
+            favourites = list
+            app.prefs.favourites = list
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = C.Amber, background = C.Bg, surface = C.Surface)) {
         Box(
@@ -69,6 +89,8 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                     app = app,
                     dock = dock,
                     keepWatching = keepWatching,
+                    keepTitle = keepTitle,
+                    onMoveApp = moveFav,
                     onOpenWatch = { item -> WatchNext.open(context, item) },
                     homeTick = homeTick,
                     onOpenHa = {

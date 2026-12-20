@@ -1,5 +1,6 @@
 package mk.velmar.couchha
 
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -7,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import okhttp3.OkHttpClient
@@ -38,12 +40,23 @@ object WatchNext {
         if (Build.VERSION.SDK_INT >= 29) "android.permission.READ_TV_LISTINGS"
         else "com.android.providers.tv.permission.READ_EPG_DATA"
 
+    private const val TAG = "couchha.watch"
+
+    /** What the last load found, for the setup screen. */
+    @Volatile
+    var note: String = "Not read yet."
+        private set
+
     fun granted(context: Context): Boolean =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     /** Newest first, at most [limit], one card per show. Call off the main thread. */
     fun load(context: Context, client: OkHttpClient, limit: Int = 10): List<WatchItem> {
-        if (!granted(context)) return emptyList()
+        if (!granted(context)) {
+            note = "Watch Next: permission not granted."
+            return emptyList()
+        }
+        var rowsSeen = 0
         val pm = context.packageManager
         val out = ArrayList<WatchItem>()
         val seen = HashSet<String>()
@@ -55,6 +68,7 @@ object WatchNext {
         try {
             context.contentResolver.query(URI, cols, null, null, "last_engagement_time_utc_millis DESC")?.use { c ->
                 while (c.moveToNext() && out.size < limit) {
+                    rowsSeen++
                     val pkg = c.getString(1) ?: continue
                     val title = c.getString(2)?.takeIf { it.isNotBlank() } ?: continue
                     if (!seen.add("$pkg|$title")) continue
@@ -85,10 +99,57 @@ object WatchNext {
                     )
                 }
             }
+            note = "Watch Next: $rowsSeen rows, ${out.size} shown."
         } catch (e: Exception) {
             // No TV provider on this device, or the permission was taken away.
+            note = "Watch Next unreadable: ${e.javaClass.simpleName} ${e.message ?: ""}".trim()
         }
+        Log.i(TAG, note)
         return out
+    }
+
+    private val SKIP_RECENT = setOf("com.android.tv.settings", "com.android.settings")
+
+    /**
+     * Fallback when no app keeps Watch Next rows: the apps opened most recently (last 14 days).
+     * Needs usage access, granted once over ADB:
+     *   adb shell appops set mk.velmar.couchha GET_USAGE_STATS allow
+     * Returns an empty list without it.
+     */
+    fun recentApps(context: Context, apps: List<AppEntry>, limit: Int = 6): List<WatchItem> {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyList()
+        val now = System.currentTimeMillis()
+        val stats = try {
+            usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, now - 14L * 24 * 3600 * 1000, now)
+        } catch (e: Exception) {
+            null
+        } ?: return emptyList()
+        val last = HashMap<String, Long>()
+        for (s in stats) {
+            val t = s.lastTimeUsed
+            if (t > 0 && t > (last[s.packageName] ?: 0L)) last[s.packageName] = t
+        }
+        val byPkg = apps.associateBy { it.pkg }
+        val out = last.entries
+            .filter { it.key in byPkg && it.key != context.packageName && it.key !in SKIP_RECENT }
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { e ->
+                val a = byPkg.getValue(e.key)
+                WatchItem(e.key.hashCode().toLong(), e.key, a.label, a.label, "Opened ${ago(e.value, now)}", null, null, a.banner ?: a.icon)
+            }
+        Log.i(TAG, "Recent apps: ${stats.size} usage records, ${out.size} shown.")
+        return out
+    }
+
+    private fun ago(t: Long, now: Long): String {
+        val min = (now - t) / 60_000L
+        return when {
+            min < 1 -> "just now"
+            min < 60 -> "$min min ago"
+            min < 24 * 60 -> "${min / 60} h ago"
+            else -> "${min / (24 * 60)} d ago"
+        }
     }
 
     /** Opens the show in its app at the point the app saved; falls back to opening the app. */
