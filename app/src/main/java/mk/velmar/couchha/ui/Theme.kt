@@ -112,8 +112,11 @@ fun rememberNow(): State<Long> {
 fun pretty(s: String): String =
     s.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() }
 
-fun fmtNum(d: Double): String =
-    if (d % 1.0 == 0.0) d.toLong().toString() else String.format(Locale.US, "%.1f", d)
+/** At most one decimal, none when it would be .0. */
+fun fmtNum(d: Double): String {
+    val r = Math.round(d * 10.0) / 10.0
+    return if (r % 1.0 == 0.0) r.toLong().toString() else String.format(Locale.US, "%.1f", r)
+}
 
 @Composable
 fun ActionButton(

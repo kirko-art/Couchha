@@ -116,7 +116,11 @@ fun stateText(e: EntityState): String {
         "cover" -> e.attrDouble("current_position")?.let { pos ->
             if (pos <= 0.0) "Closed" else "Open ${pos.toInt()}%"
         } ?: pretty(e.state)
-        "sensor" -> listOfNotNull(e.state, e.attr("unit_of_measurement")).joinToString(" ")
+        // Numbers with at most one decimal: 91.231689 -> 91.2, 766.29 -> 766.3, 21.0 -> 21.
+        "sensor", "number", "input_number" -> listOfNotNull(
+            e.state.toDoubleOrNull()?.let { fmtNum(it) } ?: e.state,
+            e.attr("unit_of_measurement"),
+        ).joinToString(" ")
         "scene" -> "Scene"
         "script" -> if (e.state == "on") "Running" else "Script"
         "water_heater" -> listOfNotNull(
