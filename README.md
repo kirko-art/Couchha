@@ -30,8 +30,8 @@ Stack: Kotlin 2.0, Jetpack Compose (BOM 2024.09), AGP 8.5, Gradle 8.9, minSdk 26
 The apps page uses couch-tv's five scene photos (dawn, golden, water, fog, night; free to use, see
 `app/src/main/assets/scenes/CREDITS.md`). Night shows from 21:00 to 6:00; by day the other four take
 turns every 15 minutes. The scenery cut-out is drawn over the clock. Under the date and weather,
-info-only badges (couch-tv's frosted glass: the blurred scene photo `scene-<name>-glass.jpg` drawn
-through every panel, a light sheen and a bright top edge) show the entities from the dashboard's `home` view (up to 6). Keep watching runs
+info-only badges (smoked glass: the blurred scene photo `scene-<name>-glass.jpg` seen through a dark
+52% tint, a thin light edge and a brighter top line) show the entities from the dashboard's `home` view (up to 6). Keep watching runs
 across the whole width above the dock.
 
 ## TV inputs and Magenta TV
@@ -162,7 +162,7 @@ location name. Label, area and dashboard changes are picked up live.
   cover open/stop/close, lock/unlock, full-screen camera.
 - Unlocking and climate changes always go through the details sheet.
 - Back: returns to the apps page. In All apps, hold OK to add/remove an app from the row.
-- **Arrange row** tile (pencil) in the dock: every action is a plain OK press. Apps in the row have
+- **Arrange row** (button at the top of All apps): every action is a plain OK press. Apps in the row have
   ◀ / ▶ / Remove; the other apps have Add. A QR code opens the same list on your phone
   (`http://<tv-ip>:8765/apps`, same Wi-Fi), where ↑ ↓ ✕ + change the row and the TV updates at once.
 - Hold OK (or press Menu) on an app, in the row or in All apps: options menu with Open,

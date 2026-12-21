@@ -135,15 +135,15 @@ fun Modifier.tvClickable(
 val LocalBackdrop = compositionLocalOf<ImageBitmap?> { null }
 
 /**
- * couch-tv's glass: the frosted photo, a light diagonal sheen (white 20% to 5% to 9%) over a 20% dark
- * tint, a thin light edge brighter at the top, and a soft shadow.
+ * Smoked glass (option A): the blurred scene photo seen through a dark 52% tint, a thin light edge
+ * with a brighter top line, and a soft shadow. White text stays readable on bright and dark scenes.
  */
 fun Modifier.glass(shape: Shape): Modifier = composed {
     val backdrop = LocalBackdrop.current
     val metrics = LocalContext.current.resources.displayMetrics
     var origin by remember { mutableStateOf(Offset.Zero) }
     this
-        .shadow(18.dp, shape, ambientColor = Color(0x4D000000), spotColor = Color(0x4D000000))
+        .shadow(14.dp, shape, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
         .onGloballyPositioned { origin = it.positionOnScreen() }
         .clip(shape)
         .drawBehind {
@@ -155,18 +155,11 @@ fun Modifier.glass(shape: Shape): Modifier = composed {
                     dstOffset = IntOffset(-origin.x.roundToInt(), -origin.y.roundToInt()),
                     dstSize = IntSize(metrics.widthPixels, metrics.heightPixels),
                 )
-            } else {
-                drawRect(Color(0x99181820))
             }
-            drawRect(
-                Brush.linearGradient(
-                    0f to Color(0x33FFFFFF), 0.42f to Color(0x0DFFFFFF), 1f to Color(0x17FFFFFF),
-                    start = Offset.Zero, end = Offset(size.width, size.height * 1.4f),
-                )
-            )
-            drawRect(Color(0x3316161E))
+            drawRect(Color(0x850E1016)) // rgba(14,16,22,0.52)
+            drawRect(Color(0x2EFFFFFF), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) // top line
         }
-        .border(1.dp, Brush.verticalGradient(0f to Color(0x99FFFFFF), 0.12f to Color(0x42FFFFFF), 1f to Color(0x1AFFFFFF)), shape)
+        .border(1.dp, Color(0x24FFFFFF), shape)
 }
 
 /** Current time, ticking on the second. */

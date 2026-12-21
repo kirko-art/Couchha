@@ -148,7 +148,11 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                 )
 
                 Screen.HA -> HaScreen(app, onSetup = { screen = Screen.SETUP })
-                Screen.ALL_APPS -> AllAppsScreen(apps, favourites, launch, toggleFav) { optionsFor = it }
+                Screen.ALL_APPS -> AllAppsScreen(
+                    apps, favourites, launch, toggleFav,
+                    onAppOptions = { optionsFor = it },
+                    onArrange = { screen = Screen.ARRANGE },
+                )
                 Screen.SETUP -> SetupScreen(app) { screen = Screen.HOME }
                 Screen.ARRANGE -> ArrangeScreen(
                     dock = dock,

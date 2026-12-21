@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -287,10 +288,9 @@ fun HomeScreen(
                         ) { onLaunch(a) }
                     }
                     item(key = "ha") {
-                        UtilTile(
-                            C.Amber, Icons.Filled.Home, C.OnAmber, "Home Assistant",
+                        HaTile(
                             if (dock.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
-                            onFocus = { focusedLabel = "Home Assistant" },
+                            onFocus = { focusedLabel = "Home Assistant · hold for setup" },
                             onLongClick = onSetup,
                             onClick = onOpenHa,
                         )
@@ -299,12 +299,6 @@ fun HomeScreen(
                         UtilTile(
                             C.Surface2, Icons.Filled.ExitToApp, C.Text, "TV inputs", Modifier,
                             onFocus = { focusedLabel = "TV inputs: HDMI and TV" }, onLongClick = null, onClick = onInputs,
-                        )
-                    }
-                    item(key = "arrange") {
-                        UtilTile(
-                            C.Surface2, Icons.Filled.Edit, C.Text, "Arrange row", Modifier,
-                            onFocus = { focusedLabel = "Arrange the app row" }, onLongClick = null, onClick = onArrange,
                         )
                     }
                     item(key = "all") {
@@ -336,7 +330,7 @@ private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onLongClick: () -> Unit
             .onFocusChanged { focused = it.hasFocus }
             .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.12f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .glass(RoundedCornerShape(14.dp))
-            .background(if (focused) Color(0x2EFFFFFF) else Color.Transparent)
+            .background(if (focused) Color(0xF0FFFFFF) else Color.Transparent)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -351,10 +345,10 @@ private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onLongClick: () -> Unit
             if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(w.appLabel.uppercase(), color = Color(0xFFC9C4D4), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(w.title, color = Color(0xFFF4F2F7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(w.appLabel.uppercase(), color = if (focused) Color(0x9915161C) else Color(0xB8FFFFFF), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(w.title, color = if (focused) Color(0xFF15161C) else Color(0xFFFFFFFF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (w.subtitle != null) {
-                Text(w.subtitle, color = Color(0xFFC9C4D4), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(w.subtitle, color = if (focused) Color(0x9915161C) else Color(0xB8FFFFFF), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val p = w.progress
             if (p != null) {
@@ -448,8 +442,8 @@ private fun InfoBadge(e: EntityState, name: String, connected: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, color = Color(0xFFC9C4D4), fontSize = 12.sp, maxLines = 1)
-        Text(value, color = Color(0xFFF4F2F7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(name, color = Color(0xB8FFFFFF), fontSize = 12.sp, maxLines = 1)
+        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -490,6 +484,22 @@ fun AppTile(
                 tint = C.Amber,
             )
         }
+    }
+}
+
+/** Home Assistant as an app tile: light blue, a house, its name. */
+@Composable
+private fun HaTile(modifier: Modifier, onFocus: () -> Unit, onLongClick: () -> Unit, onClick: () -> Unit) {
+    Column(
+        modifier
+            .size(width = 96.dp, height = 54.dp)
+            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.1f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .background(Brush.linearGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0388D1)))),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Filled.Home, null, Modifier.size(22.dp), tint = Color.White)
+        Text("Home Assistant", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
