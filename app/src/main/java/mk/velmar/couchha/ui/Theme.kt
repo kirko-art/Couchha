@@ -65,6 +65,7 @@ fun Modifier.tvClickable(
     shape: Shape,
     enabled: Boolean = true,
     focusScale: Float = 1.06f,
+    ring: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -78,7 +79,7 @@ fun Modifier.tvClickable(
             scaleX = scale
             scaleY = scale
         }
-        .then(if (focused) Modifier.border(3.dp, Color.White, shape) else Modifier)
+        .then(if (focused && ring) Modifier.border(3.dp, Color.White, shape) else Modifier)
         .clip(shape)
         .onFocusChanged {
             focused = it.isFocused

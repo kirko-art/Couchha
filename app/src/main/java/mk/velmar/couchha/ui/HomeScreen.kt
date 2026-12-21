@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -232,14 +233,14 @@ fun HomeScreen(
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(start = 42.dp, end = 42.dp, bottom = 136.dp),
+                    .padding(start = 26.dp, end = 26.dp, bottom = 130.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(keepTitle, color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(keepTitle, Modifier.padding(start = 16.dp), color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 16.dp),
                 ) {
                     itemsIndexed(keepWatching, key = { _, w -> w.id }) { _, w ->
                         WatchCard(w, onFocus = { focusedLabel = w.appLabel }, onLongClick = { onRemoveWatch(w) }) { onOpenWatch(w) }
@@ -320,11 +321,13 @@ fun HomeScreen(
 
 @Composable
 private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onLongClick: () -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Row(
         Modifier
             .size(width = 210.dp, height = 70.dp)
-            .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.05f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
-            .background(C.Glass)
+            .onFocusChanged { focused = it.hasFocus }
+            .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.12f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .background(if (focused) Color(0xF0262B3A) else C.Glass)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
