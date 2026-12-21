@@ -37,6 +37,18 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -116,8 +128,46 @@ fun Modifier.tvClickable(
         .combinedClickable(enabled = enabled, onClick = onClick)
 }
 
-fun Modifier.glass(shape: Shape): Modifier =
-    this.clip(shape).background(C.Glass).border(1.dp, C.GlassBorder, shape)
+/**
+ * The blurred copy of the current scene photo (couch-tv's scene-<name>-glass.jpg), drawn through
+ * every glass panel at its place on the screen, so panels look like frosted glass over the photo.
+ */
+val LocalBackdrop = compositionLocalOf<ImageBitmap?> { null }
+
+/**
+ * couch-tv's glass: the frosted photo, a light diagonal sheen (white 20% to 5% to 9%) over a 20% dark
+ * tint, a thin light edge brighter at the top, and a soft shadow.
+ */
+fun Modifier.glass(shape: Shape): Modifier = composed {
+    val backdrop = LocalBackdrop.current
+    val metrics = LocalContext.current.resources.displayMetrics
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    this
+        .shadow(18.dp, shape, ambientColor = Color(0x4D000000), spotColor = Color(0x4D000000))
+        .onGloballyPositioned { origin = it.positionOnScreen() }
+        .clip(shape)
+        .drawBehind {
+            if (backdrop != null) {
+                drawImage(
+                    backdrop,
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(backdrop.width, backdrop.height),
+                    dstOffset = IntOffset(-origin.x.roundToInt(), -origin.y.roundToInt()),
+                    dstSize = IntSize(metrics.widthPixels, metrics.heightPixels),
+                )
+            } else {
+                drawRect(Color(0x99181820))
+            }
+            drawRect(
+                Brush.linearGradient(
+                    0f to Color(0x33FFFFFF), 0.42f to Color(0x0DFFFFFF), 1f to Color(0x17FFFFFF),
+                    start = Offset.Zero, end = Offset(size.width, size.height * 1.4f),
+                )
+            )
+            drawRect(Color(0x3316161E))
+        }
+        .border(1.dp, Brush.verticalGradient(0f to Color(0x99FFFFFF), 0.12f to Color(0x42FFFFFF), 1f to Color(0x1AFFFFFF)), shape)
+}
 
 /** Current time, ticking on the second. */
 @Composable
@@ -146,21 +196,38 @@ fun ActionButton(
     text: String,
     accent: Boolean = false,
     autoFocus: Boolean = false,
+    glassy: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val fr = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    // On glass: clear with white text, and white with dark text when selected (couch-tv's menus).
+    val bg = when {
+        glassy && focused -> Color(0xF2FFFFFF)
+        glassy -> Color(0x1FFFFFFF)
+        accent -> C.Amber
+        else -> C.Surface2
+    }
+    val fg = when {
+        glassy && focused -> Color(0xFF16171F)
+        glassy -> Color(0xFFF4F2F7)
+        accent -> C.OnAmber
+        else -> C.Text
+    }
     Box(
-        Modifier
+        modifier
             .focusRequester(fr)
-            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.05f, onClick = onClick)
-            .background(if (accent) C.Amber else C.Surface2)
-            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .onFocusChanged { focused = it.hasFocus }
+            .tvClickable(RoundedCornerShape(if (glassy) 14.dp else 10.dp), focusScale = if (glassy) 1.03f else 1.05f, ring = !glassy, onClick = onClick)
+            .background(bg)
+            .padding(horizontal = 18.dp, vertical = if (glassy) 12.dp else 10.dp)
     ) {
         Text(
             text,
-            color = if (accent) C.OnAmber else C.Text,
+            color = fg,
             fontSize = 15.sp,
-            fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (accent || (glassy && focused)) FontWeight.SemiBold else FontWeight.Medium,
         )
     }
     if (autoFocus) {

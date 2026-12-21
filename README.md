@@ -30,13 +30,14 @@ Stack: Kotlin 2.0, Jetpack Compose (BOM 2024.09), AGP 8.5, Gradle 8.9, minSdk 26
 The apps page uses couch-tv's five scene photos (dawn, golden, water, fog, night; free to use, see
 `app/src/main/assets/scenes/CREDITS.md`). Night shows from 21:00 to 6:00; by day the other four take
 turns every 15 minutes. The scenery cut-out is drawn over the clock. Under the date and weather,
-info-only badges show the entities from the dashboard's `home` view (up to 6). Keep watching runs
+info-only badges (couch-tv's frosted glass: the blurred scene photo `scene-<name>-glass.jpg` drawn
+through every panel, a light sheen and a bright top edge) show the entities from the dashboard's `home` view (up to 6). Keep watching runs
 across the whole width above the dock.
 
 ## TV inputs and Magenta TV
 
 The dock's **TV inputs** tile lists the TV's inputs (HDMI 1–4 and so on, read from Android; Home
-Assistant's TV source list if Android lists none) and switches with one OK.
+Assistant's TV source list if Android lists none) and switches with one OK. **Rename** next to each input sets your own name (empty = the TV's name).
 **Magenta TV** is a tile in the app row like Netflix or Spotify (move or remove it the same way);
 it switches to the input set on the setup screen (Magenta TV tile opens: … → Change), HDMI 1 by default.
 

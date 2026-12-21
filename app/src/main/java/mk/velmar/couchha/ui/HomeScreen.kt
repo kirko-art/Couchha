@@ -335,7 +335,8 @@ private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onLongClick: () -> Unit
             .size(width = 210.dp, height = 70.dp)
             .onFocusChanged { focused = it.hasFocus }
             .tvClickable(RoundedCornerShape(14.dp), focusScale = 1.12f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
-            .background(if (focused) Color(0xF0262B3A) else C.Glass)
+            .glass(RoundedCornerShape(14.dp))
+            .background(if (focused) Color(0x2EFFFFFF) else Color.Transparent)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,

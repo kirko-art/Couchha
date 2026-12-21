@@ -117,10 +117,15 @@ fun stateText(e: EntityState): String {
             if (pos <= 0.0) "Closed" else "Open ${pos.toInt()}%"
         } ?: pretty(e.state)
         // Numbers with at most one decimal: 91.231689 -> 91.2, 766.29 -> 766.3, 21.0 -> 21.
-        "sensor", "number", "input_number" -> listOfNotNull(
-            e.state.toDoubleOrNull()?.let { fmtNum(it) } ?: e.state,
-            e.attr("unit_of_measurement"),
-        ).joinToString(" ")
+        "sensor", "number", "input_number" -> {
+            val unit = e.attr("unit_of_measurement")
+            val v = e.state.toDoubleOrNull()
+            when {
+                v == null -> listOfNotNull(e.state, unit).joinToString(" ")
+                unit == "W" -> "${fmtNum(v / 1000.0)} kW" // power reads better in kW on the TV
+                else -> listOfNotNull(fmtNum(v), unit).joinToString(" ")
+            }
+        }
         "scene" -> "Scene"
         "script" -> if (e.state == "on") "Running" else "Script"
         "water_heater" -> listOfNotNull(

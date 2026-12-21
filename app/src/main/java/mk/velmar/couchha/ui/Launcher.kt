@@ -12,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,6 +67,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     val dock = remember(apps, favourites) { favourites.mapNotNull { p -> apps.firstOrNull { it.pkg == p } } }
 
     var showInputs by remember { mutableStateOf(false) }
+    var inputNames by remember { mutableStateOf(app.prefs.inputNames) }
     val launch: (AppEntry) -> Unit = launch@{ a ->
         if (a.pkg == TvInputs.MAGENTA_PKG) {
             TvInputs.openByLabel(context, app, app.prefs.magentaInput)
@@ -91,6 +93,23 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
         }
     }
 
+    val clock by rememberNow()
+    val sceneNow = remember(clock / 60_000L) {
+        val c = java.util.Calendar.getInstance()
+        sceneFor(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.HOUR_OF_DAY) * 60L + c.get(java.util.Calendar.MINUTE))
+    }
+    val backdrop by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sceneNow.id) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.assets.open("scenes/scene-${sceneNow.id}-glass.jpg").use {
+                    android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
     MaterialTheme(colorScheme = darkColorScheme(primary = C.Amber, background = C.Bg, surface = C.Surface)) {
         Box(
             Modifier
@@ -143,9 +162,16 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
             if (showInputs) {
                 InputsDialog(
                     inputs = remember { TvInputs.available(context, app) },
+                    names = inputNames,
                     onPick = { input ->
                         showInputs = false
                         TvInputs.open(context, app, input)
+                    },
+                    onRename = { label, name ->
+                        val m = inputNames.toMutableMap()
+                        if (name.isBlank()) m.remove(label) else m[label] = name
+                        inputNames = m
+                        app.prefs.inputNames = m
                     },
                     onDismiss = { showInputs = false },
                 )
@@ -180,5 +206,6 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                 )
             }
         }
+    }
     }
 }

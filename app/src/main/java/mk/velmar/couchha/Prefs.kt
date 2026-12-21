@@ -23,6 +23,16 @@ class Prefs(context: Context) {
         get() = sp.getString("magenta_input", "HDMI 1") ?: "HDMI 1"
         set(value) = sp.edit().putString("magenta_input", value).apply()
 
+    /** The user's names for TV inputs, by the TV's label (for example "HDMI 2" -> "Magenta box"). */
+    var inputNames: Map<String, String>
+        get() = try {
+            val o = org.json.JSONObject(sp.getString("input_names", "{}") ?: "{}")
+            o.keys().asSequence().associateWith { o.optString(it) }.filterValues { it.isNotBlank() }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+        set(value) = sp.edit().putString("input_names", org.json.JSONObject(value as Map<*, *>).toString()).apply()
+
     /** Whether the Magenta TV tile was put in the row once (later the user decides). */
     var magentaPlaced: Boolean
         get() = sp.getBoolean("magenta_placed", false)

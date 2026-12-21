@@ -143,8 +143,16 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             }
             if (pickMagenta) {
                 val context = LocalContext.current
+                var names by remember { mutableStateOf(app.prefs.inputNames) }
                 InputsDialog(
                     inputs = remember { TvInputs.available(context, app) },
+                    names = names,
+                    onRename = { label, name ->
+                        val m = names.toMutableMap()
+                        if (name.isBlank()) m.remove(label) else m[label] = name
+                        names = m
+                        app.prefs.inputNames = m
+                    },
                     title = "Input for Magenta TV",
                     current = magentaInput,
                     onPick = { input ->
