@@ -218,8 +218,8 @@ fun HomeScreen(
             )
             // Info only: values from the dashboard's "home" view (or entities labelled tv_quick).
             if (quick.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    quick.forEach { (e, name) -> InfoBadge(e, name, connected) }
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    quick.forEach { (e, name) -> InfoBadge(e, name, connected, scene.text) }
                 }
             }
         }
@@ -269,7 +269,7 @@ fun HomeScreen(
                     Modifier.widthIn(max = 900.dp),
                     state = dockState,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     itemsIndexed(dock, key = { _, a -> a.pkg }) { i, a ->
@@ -428,22 +428,22 @@ fun StatusChip(status: ConnStatus, modifier: Modifier = Modifier) {
     }
 }
 
+/** Plain text like the date line: the name in a lighter shade, the value bold. No background. */
 @Composable
-private fun InfoBadge(e: EntityState, name: String, connected: Boolean) {
+private fun InfoBadge(e: EntityState, name: String, connected: Boolean, color: Color) {
     val value = when {
         e.domain == "climate" -> e.attrDouble("current_temperature")?.let { "${fmtNum(it)}°" } ?: pretty(e.state)
         else -> stateText(e)
     }
+    val dark = color.red + color.green + color.blue < 1.5f
+    val shadow = TextStyle(shadow = Shadow(if (dark) Color.Transparent else Color(0x80000000), blurRadius = 8f))
     Row(
-        Modifier
-            .alpha(if (connected) 1f else 0.55f)
-            .glass(RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.alpha(if (connected) 1f else 0.55f),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Text(name, color = Color(0xB8FFFFFF), fontSize = 12.sp, maxLines = 1)
-        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(name, color = color.copy(alpha = 0.78f), fontSize = 15.sp, maxLines = 1, style = shadow)
+        Text(value, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = shadow)
     }
 }
 
@@ -460,7 +460,7 @@ fun AppTile(
     Box(
         modifier
             .size(width = width, height = width * 9f / 16f)
-            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.1f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.16f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(C.Surface2),
         contentAlignment = Alignment.Center,
     ) {
@@ -493,7 +493,7 @@ private fun HaTile(modifier: Modifier, onFocus: () -> Unit, onLongClick: () -> U
     Column(
         modifier
             .size(width = 96.dp, height = 54.dp)
-            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.1f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.16f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(Brush.linearGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0388D1)))),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -517,7 +517,7 @@ private fun UtilTile(
     Box(
         modifier
             .size(54.dp)
-            .tvClickable(RoundedCornerShape(12.dp), focusScale = 1.1f, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(12.dp), focusScale = 1.16f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(bg),
         contentAlignment = Alignment.Center,
     ) {
