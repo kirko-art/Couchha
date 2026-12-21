@@ -91,6 +91,10 @@ fun HomeScreen(
     val time = remember(minute, is24) { SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(now)) }
     val date = remember(minute) { SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(now)) }
     val hour = remember(minute) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val scene = remember(minute) {
+        val c = Calendar.getInstance()
+        sceneFor(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.HOUR_OF_DAY) * 60L + c.get(Calendar.MINUTE))
+    }
 
     val people = states.values.filter { it.domain == "person" }.sortedBy { it.name }
     val weather = states.values.filter { it.domain == "weather" }.minByOrNull { it.entityId }
@@ -100,7 +104,7 @@ fun HomeScreen(
         val fromDash = dashboard?.quick.orEmpty().mapNotNull { t -> states[t.entityId]?.let { it to (t.name ?: it.name) } }
         fromDash.ifEmpty {
             states.values.filter { registry.hasLabel(it.entityId, "tv_quick") }.sortedBy { it.name }.map { it to it.name }
-        }.take(if (keepWatching.isEmpty()) 4 else 3)
+        }.take(6)
     }
     val connected = status.conn == Conn.CONNECTED
 
@@ -170,7 +174,7 @@ fun HomeScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        Scene(paletteForHour(hour), time)
+        Scene(scene, time)
 
         if (people.isNotEmpty()) {
             Row(
@@ -194,16 +198,27 @@ fun HomeScreen(
                 append(WEATHER[weather.state] ?: pretty(weather.state))
             }
         }
-        Text(
-            line,
+        Column(
             Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 34.dp),
-            color = Color(0xFFF4F2F7),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Medium,
-            style = TextStyle(shadow = Shadow(Color(0x66000000), blurRadius = 8f)),
-        )
+                .padding(top = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                line,
+                color = scene.text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(shadow = Shadow(if (scene.text == Color(0xFF16201D)) Color.Transparent else Color(0x66000000), blurRadius = 8f)),
+            )
+            // Info only: values from the dashboard's "home" view (or entities labelled tv_quick).
+            if (quick.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    quick.forEach { (e, name) -> InfoBadge(e, name, connected) }
+                }
+            }
+        }
 
         StatusChip(
             status,
@@ -216,33 +231,19 @@ fun HomeScreen(
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 42.dp, bottom = 136.dp),
+                    .fillMaxWidth()
+                    .padding(start = 42.dp, end = 42.dp, bottom = 136.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(keepTitle, color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(
-                    Modifier.widthIn(max = 440.dp),
+                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp),
                 ) {
                     itemsIndexed(keepWatching, key = { _, w -> w.id }) { _, w ->
                         WatchCard(w, onFocus = { focusedLabel = w.appLabel }, onLongClick = { onRemoveWatch(w) }) { onOpenWatch(w) }
                     }
-                }
-            }
-        }
-
-        if (quick.isNotEmpty()) {
-            Column(
-                Modifier
-                    .align(if (keepWatching.isEmpty()) Alignment.BottomStart else Alignment.BottomEnd)
-                    .padding(start = 42.dp, end = 42.dp, bottom = 136.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = if (keepWatching.isEmpty()) Alignment.Start else Alignment.End,
-            ) {
-                Text("Home", color = Color(0xFFECE8F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    quick.forEach { (e, name) -> QuickCard(app, e, name, connected, onOpenHa) }
                 }
             }
         }
@@ -422,21 +423,21 @@ fun StatusChip(status: ConnStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun QuickCard(app: App, e: EntityState, name: String, connected: Boolean, openHa: () -> Unit) {
-    Column(
+private fun InfoBadge(e: EntityState, name: String, connected: Boolean) {
+    val value = when {
+        e.domain == "climate" -> e.attrDouble("current_temperature")?.let { "${fmtNum(it)}°" } ?: pretty(e.state)
+        else -> stateText(e)
+    }
+    Row(
         Modifier
-            .size(width = 120.dp, height = 62.dp)
-            .alpha(if (connected) 1f else 0.5f)
-            .tvClickable(RoundedCornerShape(14.dp), enabled = connected) { primaryAction(app, e, openHa) }
-            .background(C.Glass)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .alpha(if (connected) 1f else 0.55f)
+            .glass(RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, color = Color(0xFFC9C4D4), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val value = if (e.domain == "climate") {
-            e.attrDouble("current_temperature")?.let { "${fmtNum(it)}°" } ?: pretty(e.state)
-        } else stateText(e)
-        Text(value, color = Color(0xFFF4F2F7), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(name, color = Color(0xFFC9C4D4), fontSize = 12.sp, maxLines = 1)
+        Text(value, color = Color(0xFFF4F2F7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

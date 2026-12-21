@@ -25,6 +25,14 @@ The release APK is signed with the debug key so it sideloads; use your own keyst
 
 Stack: Kotlin 2.0, Jetpack Compose (BOM 2024.09), AGP 8.5, Gradle 8.9, minSdk 26, OkHttp WebSocket, ZXing for the QR code.
 
+## Look
+
+The apps page uses couch-tv's five scene photos (dawn, golden, water, fog, night; free to use, see
+`app/src/main/assets/scenes/CREDITS.md`). Night shows from 21:00 to 6:00; by day the other four take
+turns every 15 minutes. The scenery cut-out is drawn over the clock. Under the date and weather,
+info-only badges show the entities from the dashboard's `home` view (up to 6). Keep watching runs
+across the whole width above the dock.
+
 ## Updates from Home Assistant
 
 Every push to `main` publishes the APK as the latest GitHub release:
