@@ -29,6 +29,7 @@ import mk.velmar.couchha.LocalServer
 import mk.velmar.couchha.WatchNext
 import mk.velmar.couchha.HomeWatchService
 import mk.velmar.couchha.MediaWatchService
+import mk.velmar.couchha.TvInputs
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
@@ -40,6 +41,8 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
     val dashboardNote by app.ha.dashboardNote.collectAsState()
     var saved by remember { mutableStateOf(false) }
     var updateNote by remember { mutableStateOf("") }
+    var magentaInput by remember { mutableStateOf(app.prefs.magentaInput) }
+    var pickMagenta by remember { mutableStateOf(false) }
     val status by app.ha.status.collectAsState()
 
     val pairUrl = remember { LocalServer.url("/") }
@@ -134,6 +137,24 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 }
             }
             if (updateNote.isNotEmpty()) Text(updateNote, color = C.Amber, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Magenta TV tile opens: $magentaInput", color = C.Text, fontSize = 14.sp)
+                ActionButton("Change") { pickMagenta = true }
+            }
+            if (pickMagenta) {
+                val context = LocalContext.current
+                InputsDialog(
+                    inputs = remember { TvInputs.available(context, app) },
+                    title = "Input for Magenta TV",
+                    current = magentaInput,
+                    onPick = { input ->
+                        app.prefs.magentaInput = input.label
+                        magentaInput = input.label
+                        pickMagenta = false
+                    },
+                    onDismiss = { pickMagenta = false },
+                )
+            }
             val message = when (status.conn) {
                 Conn.CONNECTED -> "Connected to Home Assistant."
                 Conn.CONNECTING -> "Connecting…"

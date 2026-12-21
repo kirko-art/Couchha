@@ -22,6 +22,7 @@ import mk.velmar.couchha.Conn
 import mk.velmar.couchha.WatchItem
 import mk.velmar.couchha.WatchNext
 import mk.velmar.couchha.MediaHistory
+import mk.velmar.couchha.TvInputs
 
 enum class Screen { HOME, HA, ALL_APPS, SETUP, ARRANGE }
 
@@ -36,11 +37,15 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     var optionsFor by remember { mutableStateOf<AppEntry?>(null) }
 
     LaunchedEffect(resumeTick) {
-        val loaded = withContext(Dispatchers.IO) { AppsRepo.load(context) }
+        val loaded = withContext(Dispatchers.IO) { listOf(TvInputs.magentaEntry()) + AppsRepo.load(context) }
         apps = loaded
         app.apps.value = loaded
         if (!app.prefs.hasFavourites && loaded.isNotEmpty()) {
             app.setFavourites(loaded.take(8).map { it.pkg })
+        }
+        if (!app.prefs.magentaPlaced) {
+            app.prefs.magentaPlaced = true
+            if (TvInputs.MAGENTA_PKG !in app.favourites.value) app.setFavourites(listOf(TvInputs.MAGENTA_PKG) + app.favourites.value)
         }
         val watchNext = withContext(Dispatchers.IO) { WatchNext.load(context, app.ha.imageClient) }
         val played = withContext(Dispatchers.IO) { MediaHistory.items(context) }
@@ -60,7 +65,12 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
 
     val dock = remember(apps, favourites) { favourites.mapNotNull { p -> apps.firstOrNull { it.pkg == p } } }
 
-    val launch: (AppEntry) -> Unit = { a ->
+    var showInputs by remember { mutableStateOf(false) }
+    val launch: (AppEntry) -> Unit = launch@{ a ->
+        if (a.pkg == TvInputs.MAGENTA_PKG) {
+            TvInputs.openByLabel(context, app, app.prefs.magentaInput)
+            return@launch
+        }
         try {
             context.startActivity(Intent(a.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
@@ -101,6 +111,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                     },
                     onArrange = { screen = Screen.ARRANGE },
                     onAppOptions = { optionsFor = it },
+                    onInputs = { showInputs = true },
                     homeTick = homeTick,
                     onOpenHa = {
                         screen = if (app.ha.status.value.conn == Conn.NOT_CONFIGURED) Screen.SETUP else Screen.HA
@@ -127,6 +138,16 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
                     onMove = moveFav,
                     onRemove = toggleFav,
                     onDone = { screen = Screen.HOME },
+                )
+            }
+            if (showInputs) {
+                InputsDialog(
+                    inputs = remember { TvInputs.available(context, app) },
+                    onPick = { input ->
+                        showInputs = false
+                        TvInputs.open(context, app, input)
+                    },
+                    onDismiss = { showInputs = false },
                 )
             }
             val o = optionsFor

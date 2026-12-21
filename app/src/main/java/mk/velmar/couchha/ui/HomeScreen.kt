@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -73,6 +74,7 @@ fun HomeScreen(
     onRemoveWatch: (WatchItem) -> Unit,
     onArrange: () -> Unit,
     onAppOptions: (AppEntry) -> Unit,
+    onInputs: () -> Unit,
     homeTick: Int,
     onOpenHa: () -> Unit,
     onSetup: () -> Unit,
@@ -291,6 +293,12 @@ fun HomeScreen(
                             onFocus = { focusedLabel = "Home Assistant" },
                             onLongClick = onSetup,
                             onClick = onOpenHa,
+                        )
+                    }
+                    item(key = "inputs") {
+                        UtilTile(
+                            C.Surface2, Icons.Filled.ExitToApp, C.Text, "TV inputs", Modifier,
+                            onFocus = { focusedLabel = "TV inputs: HDMI and TV" }, onLongClick = null, onClick = onInputs,
                         )
                     }
                     item(key = "arrange") {

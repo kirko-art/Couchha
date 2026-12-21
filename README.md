@@ -33,6 +33,13 @@ turns every 15 minutes. The scenery cut-out is drawn over the clock. Under the d
 info-only badges show the entities from the dashboard's `home` view (up to 6). Keep watching runs
 across the whole width above the dock.
 
+## TV inputs and Magenta TV
+
+The dock's **TV inputs** tile lists the TV's inputs (HDMI 1–4 and so on, read from Android; Home
+Assistant's TV source list if Android lists none) and switches with one OK.
+**Magenta TV** is a tile in the app row like Netflix or Spotify (move or remove it the same way);
+it switches to the input set on the setup screen (Magenta TV tile opens: … → Change), HDMI 1 by default.
+
 ## Updates from Home Assistant
 
 Every push to `main` publishes the APK as the latest GitHub release:

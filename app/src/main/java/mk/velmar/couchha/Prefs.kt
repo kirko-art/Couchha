@@ -18,6 +18,16 @@ class Prefs(context: Context) {
         get() = sp.getString("dashboard", "tv-launcher") ?: "tv-launcher"
         set(value) = sp.edit().putString("dashboard", value).apply()
 
+    /** Input the Magenta TV tile switches to, by its label (for example "HDMI 2"). */
+    var magentaInput: String
+        get() = sp.getString("magenta_input", "HDMI 1") ?: "HDMI 1"
+        set(value) = sp.edit().putString("magenta_input", value).apply()
+
+    /** Whether the Magenta TV tile was put in the row once (later the user decides). */
+    var magentaPlaced: Boolean
+        get() = sp.getBoolean("magenta_placed", false)
+        set(value) = sp.edit().putBoolean("magenta_placed", value).apply()
+
     /** Package names shown in the dock row, in order. */
     var favourites: List<String>
         get() = (sp.getString("favs", "") ?: "").split("|").filter { it.isNotBlank() }

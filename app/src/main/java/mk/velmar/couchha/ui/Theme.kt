@@ -50,8 +50,9 @@ object C {
     val OnAmber = Color(0xFF1A1306)
     val Green = Color(0xFF3FB950)
     val Red = Color(0xFFE5484D)
-    val Glass = Color(0x8512141E)
-    val GlassBorder = Color(0x1FFFFFFF)
+    // One glass for everything on the photo: dock, badges, chips, cards.
+    val Glass = Color(0xB3121620)
+    val GlassBorder = Color(0x26FFFFFF)
     val OnLight = Color(0xFFE9C77F)
     val Scene = Color(0xFFB9A8FF)
 }
