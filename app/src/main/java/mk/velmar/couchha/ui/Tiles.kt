@@ -42,7 +42,8 @@ data class TileItem(val entityId: String, val areaId: String?, val wide: Boolean
 /** A tab on page 2 with its tiles, in order. */
 data class TabDef(val id: String, val title: String, val tiles: List<TileItem>)
 
-private fun defaultWide(entityId: String) = entityId.startsWith("climate.") || entityId.startsWith("camera.")
+private fun defaultWide(entityId: String) =
+    entityId.startsWith("climate.") || entityId.startsWith("camera.") || entityId.startsWith("image.")
 
 /**
  * Tabs from the HA dashboard when there is one (one tab per view, cards in order),
@@ -147,7 +148,7 @@ private fun stateColor(e: EntityState): Color = when {
 
 private fun tileBg(e: EntityState): Color = when {
     e.domain == "scene" || e.domain == "script" -> Color(0xFF1C1A2E)
-    e.domain == "camera" -> Color(0xFF0A0C10)
+    e.domain == "camera" || e.domain == "image" -> Color(0xFF0A0C10)
     isActive(e) && e.domain != "climate" -> Color(0xFF2E2614)
     else -> C.Surface
 }
@@ -158,14 +159,15 @@ fun EntityTile(app: App, e: EntityState, name: String, enabled: Boolean, onDetai
     Box(
         Modifier
             .fillMaxWidth()
-            .height(if (e.domain == "climate" || e.domain == "camera") 150.dp else 118.dp)
+            .height(if (e.domain == "climate" || e.domain == "camera" || e.domain == "image") 150.dp else 118.dp)
             .tvClickable(shape, enabled = enabled, onLongClick = onDetails) { primaryAction(app, e, onDetails) }
             .background(tileBg(e))
-            .then(if (e.domain == "camera") Modifier else Modifier.padding(12.dp))
+            .then(if (e.domain == "camera" || e.domain == "image") Modifier else Modifier.padding(12.dp))
     ) {
         when (e.domain) {
             "climate" -> ClimateContent(e, name)
             "camera" -> CameraContent(app, e, name)
+            "image" -> SnapshotContent(app, e, name)
             else -> SimpleContent(e, name)
         }
     }
@@ -272,6 +274,50 @@ private fun CameraContent(app: App, e: EntityState, name: String) {
                 color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
             )
         }
+    }
+}
+
+/**
+ * A still picture entity, such as Frigate's last detection per camera and object
+ * (image.entrycameraleft_person). Its state is when the picture was taken.
+ */
+@Composable
+private fun SnapshotContent(app: App, e: EntityState, name: String) {
+    Box(Modifier.fillMaxSize()) {
+        CameraImage(app, e, 60_000L, Modifier.fillMaxSize())
+        Row(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(Color(0x99000000))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(name, Modifier.weight(1f), color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(whenText(e.state), color = Color(0xFFDADDE3), fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+/** "20:15", "yesterday 16:36", "20 Dec 14:58", or "No detection yet". */
+fun whenText(state: String): String {
+    val t = try {
+        java.time.OffsetDateTime.parse(state).toInstant()
+    } catch (e: Exception) {
+        try {
+            java.time.LocalDateTime.parse(state).atZone(java.time.ZoneOffset.UTC).toInstant()
+        } catch (e2: Exception) {
+            null
+        }
+    } ?: return "No detection yet"
+    val zone = java.time.ZoneId.systemDefault()
+    val local = t.atZone(zone)
+    val today = java.time.LocalDate.now(zone)
+    val hm = "%02d:%02d".format(local.hour, local.minute)
+    return when (local.toLocalDate()) {
+        today -> hm
+        today.minusDays(1) -> "yesterday $hm"
+        else -> "${local.dayOfMonth} ${local.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())} $hm"
     }
 }
 

@@ -23,7 +23,7 @@ import org.json.JSONObject
 @Composable
 fun DetailsDialog(app: App, e: EntityState, name: String, onDismiss: () -> Unit) {
     val ha = app.ha
-    if (e.domain == "camera") {
+    if (e.domain == "camera" || e.domain == "image") {
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(
                 Modifier
