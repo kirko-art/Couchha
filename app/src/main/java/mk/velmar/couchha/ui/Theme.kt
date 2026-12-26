@@ -21,6 +21,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -79,6 +82,7 @@ fun Modifier.tvClickable(
     enabled: Boolean = true,
     focusScale: Float = 1.06f,
     ring: Boolean = true,
+    glow: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -87,12 +91,30 @@ fun Modifier.tvClickable(
     // Long press of OK, detected from the key repeats the remote sends while OK is held.
     var longFired by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) focusScale else 1f, label = "focusScale")
+    val glowAlpha by animateFloatAsState(if (focused && glow) 1f else 0f, label = "focusGlow")
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
         .then(if (focused && ring) Modifier.border(3.dp, Color.White, shape) else Modifier)
+        .then(
+            if (glow) Modifier.drawBehind {
+                // A soft light behind the selected tile: two widening halos around its shape.
+                val a = glowAlpha
+                if (a > 0f) {
+                    listOf(5.dp to 0.42f, 11.dp to 0.16f).forEach { (grow, alpha) ->
+                        val g = grow.toPx()
+                        translate(-g, -g) {
+                            drawOutline(
+                                shape.createOutline(Size(size.width + 2 * g, size.height + 2 * g), layoutDirection, this),
+                                Color.White.copy(alpha = alpha * a),
+                            )
+                        }
+                    }
+                }
+            } else Modifier
+        )
         .clip(shape)
         .onFocusChanged {
             focused = it.isFocused

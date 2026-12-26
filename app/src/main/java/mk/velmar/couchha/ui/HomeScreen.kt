@@ -283,7 +283,7 @@ fun HomeScreen(
                     Modifier.widthIn(max = 900.dp),
                     state = dockState,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     itemsIndexed(dock, key = { _, a -> a.pkg }) { i, a ->
@@ -469,7 +469,7 @@ fun AppTile(
     Box(
         modifier
             .size(width = width, height = width * 9f / 16f)
-            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.16f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.12f, ring = false, glow = true, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(C.Surface2),
         contentAlignment = Alignment.Center,
     ) {
@@ -502,7 +502,7 @@ private fun HaTile(modifier: Modifier, onFocus: () -> Unit, onLongClick: () -> U
     Column(
         modifier
             .size(width = 96.dp, height = 54.dp)
-            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.16f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(10.dp), focusScale = 1.12f, ring = false, glow = true, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(Brush.linearGradient(listOf(Color(0xFF4FC3F7), Color(0xFF0388D1)))),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -526,7 +526,7 @@ private fun UtilTile(
     Box(
         modifier
             .size(54.dp)
-            .tvClickable(RoundedCornerShape(12.dp), focusScale = 1.16f, ring = false, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
+            .tvClickable(RoundedCornerShape(12.dp), focusScale = 1.12f, ring = false, glow = true, onLongClick = onLongClick, onFocus = onFocus, onClick = onClick)
             .background(bg),
         contentAlignment = Alignment.Center,
     ) {
