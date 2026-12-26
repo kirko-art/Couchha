@@ -1,6 +1,6 @@
 package mk.velmar.couchha.ui
 
-import android.view.TextureView
+import android.view.SurfaceView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +18,8 @@ import androidx.media3.exoplayer.ExoPlayer
 /**
  * The looping background video (assets/video/bg_loop.mp4), muted. It plays only while the
  * launcher is on screen, so an app opened from it gets the TV's video decoder to itself.
+ * A SurfaceView: the TV composites the video on its own layer, so the page above it is not
+ * redrawn for every video frame (a TextureView made every frame redraw the glass, and jump).
  */
 @Composable
 fun VideoBackground() {
@@ -47,7 +49,7 @@ fun VideoBackground() {
         }
     }
     AndroidView(
-        factory = { ctx -> TextureView(ctx).also { player.setVideoTextureView(it) } },
+        factory = { ctx -> SurfaceView(ctx).also { player.setVideoSurfaceView(it) } },
         modifier = Modifier.fillMaxSize(),
     )
 }
