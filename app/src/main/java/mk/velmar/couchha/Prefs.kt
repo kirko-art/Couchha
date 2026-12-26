@@ -33,9 +33,9 @@ class Prefs(context: Context) {
         }
         set(value) = sp.edit().putString("input_names", org.json.JSONObject(value as Map<*, *>).toString()).apply()
 
-    /** Background of both pages: "video" (the looping snow video) or "photos" (the scenes with the clock). */
+    /** Background of both pages: a video id from BACKGROUND_VIDEOS ("snow", "fire", "tree") or "photos". */
     var background: String
-        get() = sp.getString("background", "video") ?: "video"
+        get() = (sp.getString("background", "snow") ?: "snow").let { if (it == "video") "snow" else it }
         set(value) = sp.edit().putString("background", value).apply()
 
     /** Whether the Magenta TV tile was put in the row once (later the user decides). */

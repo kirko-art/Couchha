@@ -204,5 +204,6 @@ app/src/main/java/mk/velmar/couchha/
 - Offline: tiles stay with their last values, dimmed; a small pill shows since when, OK on it retries.
 
 ## Video background (0.2.22)
-- Both pages can play a looping, muted video instead of the photo scenes, with no clock: `assets/video/bg_loop.mp4` (30 s seamless snow loop, 1080p) and `bg-glass.jpg` (a blurred frame for the glass).
-- It plays only while the launcher is on screen. Setup → Background switches between the video and the photos.
+- Both pages can play a looping, muted video instead of the photo scenes, with no clock. Videos in `assets/video/<id>.mp4` with a blurred frame `<id>-glass.jpg` for the glass: `snow` (30 s), `fire` (fireplace, 30 s), `tree` (Christmas tree, 9 s). All 30 fps for the 60 Hz screen, seamless loops.
+- Played on a SurfaceView, only while the launcher is on screen. Setup → Background picks a video or Photos + clock.
+- To add one: put `<id>.mp4` and `<id>-glass.jpg` in assets/video and add it to `BACKGROUND_VIDEOS` in App.kt.

@@ -24,6 +24,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mk.velmar.couchha.App
+import mk.velmar.couchha.BACKGROUND_VIDEOS
 import mk.velmar.couchha.Conn
 import mk.velmar.couchha.LocalServer
 import mk.velmar.couchha.WatchNext
@@ -137,10 +138,13 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 }
             }
             if (updateNote.isNotEmpty()) Text(updateNote, color = C.Amber, fontSize = 13.sp)
-            val videoOn by app.videoBackground.collectAsState()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Background: ${if (videoOn) "snow video, no clock" else "photos with clock"}", color = C.Text, fontSize = 14.sp)
-                ActionButton(if (videoOn) "Use photos" else "Use video") { app.setVideoBackground(!videoOn) }
+            val videoId by app.videoBackground.collectAsState()
+            Text("Background of both pages", color = C.Text, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (BACKGROUND_VIDEOS + ("photos" to "Photos + clock")).forEach { (id, label) ->
+                    val on = (videoId ?: "photos") == id
+                    ActionButton(if (on) "✓ $label" else label, accent = on) { app.setBackground(id) }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Magenta TV tile opens: $magentaInput", color = C.Text, fontSize = 14.sp)

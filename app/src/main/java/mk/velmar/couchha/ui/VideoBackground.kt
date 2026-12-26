@@ -16,18 +16,18 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
- * The looping background video (assets/video/bg_loop.mp4), muted. It plays only while the
+ * The looping background video (assets/video/<id>.mp4), muted. It plays only while the
  * launcher is on screen, so an app opened from it gets the TV's video decoder to itself.
  * A SurfaceView: the TV composites the video on its own layer, so the page above it is not
  * redrawn for every video frame (a TextureView made every frame redraw the glass, and jump).
  */
 @Composable
-fun VideoBackground() {
+fun VideoBackground(id: String) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val player = remember {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri("asset:///video/bg_loop.mp4"))
+            setMediaItem(MediaItem.fromUri("asset:///video/$id.mp4"))
             repeatMode = Player.REPEAT_MODE_ALL
             volume = 0f
             playWhenReady = true

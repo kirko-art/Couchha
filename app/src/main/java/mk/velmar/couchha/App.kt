@@ -4,6 +4,9 @@ import android.app.Application
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 
+/** Background videos in assets/video: id to the name shown in Setup. */
+val BACKGROUND_VIDEOS = listOf("snow" to "Snow", "fire" to "Fireplace", "tree" to "Christmas tree")
+
 class App : Application() {
     lateinit var prefs: Prefs
         private set
@@ -18,19 +21,19 @@ class App : Application() {
     /** Installed apps, as the launcher last loaded them (for the phone page). */
     val apps = MutableStateFlow<List<AppEntry>>(emptyList())
 
-    /** True while the looping video is the background of both pages. */
-    val videoBackground = MutableStateFlow(true)
+    /** The looping video behind both pages (assets/video/<id>.mp4), or null for the photo scenes. */
+    val videoBackground = MutableStateFlow<String?>("snow")
 
-    fun setVideoBackground(on: Boolean) {
-        videoBackground.value = on
-        prefs.background = if (on) "video" else "photos"
+    fun setBackground(id: String) {
+        videoBackground.value = id.takeIf { v -> BACKGROUND_VIDEOS.any { it.first == v } }
+        prefs.background = id
     }
 
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
         favourites.value = prefs.favourites
-        videoBackground.value = prefs.background == "video"
+        videoBackground.value = prefs.background.takeIf { v -> BACKGROUND_VIDEOS.any { it.first == v } }
         ha = HaClient(MainScope())
         ha.configure(prefs.url, prefs.token, prefs.dashboard)
         server = LocalServer(this)
