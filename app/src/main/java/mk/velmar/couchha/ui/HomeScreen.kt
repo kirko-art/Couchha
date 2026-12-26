@@ -199,10 +199,8 @@ fun HomeScreen(
             Row(
                 Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 30.dp, top = 24.dp)
-                    .glass(RoundedCornerShape(50))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    .padding(start = 30.dp, top = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 people.forEach { PersonChip(it) }
             }
@@ -233,7 +231,7 @@ fun HomeScreen(
             )
             // Info only: values from the dashboard's "home" view (or entities labelled tv_quick).
             if (quick.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) { // ~15 px lower
                     quick.forEach { (e, name) -> InfoBadge(e, name, connected, textColor) }
                 }
             }
@@ -388,32 +386,27 @@ private fun WatchCard(w: WatchItem, onFocus: () -> Unit, onLongClick: () -> Unit
 
 @Composable
 private fun PersonChip(p: EntityState) {
+    // Same pill as the Home Assistant status on the right: glass, a coloured dot, white text.
     val home = p.state == "home"
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (home) Color(0xFFF4F2F7) else Color.Transparent)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .glass(RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Box(
             Modifier
                 .size(7.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (home) Color(0xFF2DA44E) else Color(0xFF8B8799))
+                .background(if (home) C.Green else Color(0xFF8B8799))
         )
         val where = when (p.state) {
             "home" -> "Home"
             "not_home" -> "Away"
             else -> pretty(p.state)
         }
-        Text(
-            "${p.name.substringBefore(' ')} · $where",
-            color = if (home) Color(0xFF16171F) else Color(0xFFD6D3DE),
-            fontSize = 12.sp,
-            fontWeight = if (home) FontWeight.SemiBold else FontWeight.Normal,
-        )
+        Text("${p.name.substringBefore(' ')} · $where", color = Color(0xFFF4F2F7), fontSize = 12.sp)
     }
 }
 
