@@ -4,13 +4,22 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import org.json.JSONObject
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -136,67 +145,149 @@ fun stateText(e: EntityState): String {
     }
 }
 
-private fun isActive(e: EntityState) = e.state == "on" || e.state == "open" || e.state == "opening"
+fun isActive(e: EntityState) = e.state == "on" || e.state == "open" || e.state == "opening" ||
+    (e.domain == "lock" && e.state == "unlocked") || e.attr("hvac_action") == "heating"
 
-private fun stateColor(e: EntityState): Color = when {
-    e.domain == "lock" && e.state == "locked" -> Color(0xFF7EE2A0)
-    e.domain == "lock" && e.state == "unlocked" -> Color(0xFFFFB4B4)
-    e.domain == "scene" || e.domain == "script" -> C.Scene
-    isActive(e) -> C.OnLight
-    else -> C.Sub
+/** How an entity is shown on the Home Assistant page. */
+enum class Kind { CHIP, ACTION, TILE, CLIMATE, CAMERA, SNAPSHOT }
+
+fun kindOf(entityId: String): Kind = when (entityId.substringBefore('.')) {
+    "sensor", "binary_sensor", "weather", "person", "sun", "device_tracker", "zone" -> Kind.CHIP
+    "scene", "script" -> Kind.ACTION
+    "climate", "water_heater" -> Kind.CLIMATE
+    "camera" -> Kind.CAMERA
+    "image" -> Kind.SNAPSHOT
+    else -> Kind.TILE
 }
 
-private fun tileBg(e: EntityState): Color = when {
-    e.domain == "scene" || e.domain == "script" -> Color(0xFF1C1A2E)
-    e.domain == "camera" || e.domain == "image" -> Color(0xFF0A0C10)
-    isActive(e) && e.domain != "climate" -> Color(0xFF2E2614)
-    else -> C.Surface
+private val OPENINGS = setOf("door", "window", "opening", "garage_door")
+
+/** The colour an entity glows in when it is on, open or heating; null when it is idle. */
+fun glowColor(e: EntityState): Color? = when {
+    e.unavailable -> null
+    e.domain == "climate" || e.domain == "water_heater" ->
+        if (e.attr("hvac_action") == "heating" || e.state == "heating") Color(0xFFFF8A3D) else null
+    e.domain == "lock" -> if (e.state == "unlocked") Color(0xFFFF6B6B) else null
+    e.domain == "cover" -> if (e.state == "open" || e.state == "opening") Color(0xFF7CC4FF) else null
+    e.domain == "binary_sensor" -> if (e.state == "on" && e.attr("device_class") in OPENINGS) Color(0xFF7CC4FF) else null
+    e.state == "on" -> C.Amber
+    else -> null
 }
 
+/** Short state for a tile: a light shows only its brightness, a switch nothing; the glow says on or off. */
+private fun tileStateText(e: EntityState): String = when {
+    e.unavailable -> "Unavailable"
+    e.domain == "light" -> if (e.state == "on") e.attrDouble("brightness")?.let { "${(it * 100 / 255).toInt()}%" } ?: "" else ""
+    e.domain in setOf("switch", "input_boolean", "fan") -> ""
+    e.domain == "lock" -> pretty(e.state)
+    else -> stateText(e)
+}
+
+/** Glass with the state's glow on top: a warm wash from the top and a coloured edge. */
+@Composable
+private fun Modifier.stateGlass(shape: RoundedCornerShape, glow: Color?): Modifier =
+    this
+        .glass(shape)
+        .then(
+            if (glow != null) Modifier
+                .background(Brush.verticalGradient(listOf(glow.copy(alpha = 0.34f), glow.copy(alpha = 0.08f))))
+                .border(1.5.dp, glow.copy(alpha = 0.75f), shape)
+            else Modifier
+        )
+
+private val TEXT = Color(0xFFF4F2F7)
+private val TEXT_SUB = Color(0xB3F4F2F7)
+
+/**
+ * A light, switch, cover, lock or climate tile. Climate: OK starts adjusting the target with
+ * Left/Right on the tile itself (OK or Back to finish); hold OK opens the details.
+ */
 @Composable
 fun EntityTile(app: App, e: EntityState, name: String, enabled: Boolean, onDetails: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
+    val climate = kindOf(e.entityId) == Kind.CLIMATE
+    val realTarget = e.attrDouble("temperature")
+    val adjustable = climate && realTarget != null
+    var adjusting by remember { mutableStateOf(false) }
+    var pending by remember(e.entityId) { mutableStateOf<Double?>(null) }
+    val target = pending ?: realTarget
+    val step = e.attrDouble("target_temp_step") ?: 0.5
+    val minT = e.attrDouble("min_temp") ?: 5.0
+    val maxT = e.attrDouble("max_temp") ?: 35.0
+    LaunchedEffect(pending) {
+        val p = pending ?: return@LaunchedEffect
+        delay(800) // send once the presses stop
+        app.ha.call(e.domain, "set_temperature", e.entityId, JSONObject().put("temperature", p))
+        delay(4_000)
+        pending = null
+    }
+    val glow = glowColor(e)
     Box(
         Modifier
             .fillMaxWidth()
-            .height(if (e.domain == "climate" || e.domain == "camera" || e.domain == "image") 150.dp else 118.dp)
-            .tvClickable(shape, enabled = enabled, onLongClick = onDetails) { primaryAction(app, e, onDetails) }
-            .background(tileBg(e))
-            .then(if (e.domain == "camera" || e.domain == "image") Modifier else Modifier.padding(12.dp))
+            .height(if (climate) 150.dp else 118.dp)
+            .onFocusChanged { if (!it.hasFocus) adjusting = false }
+            .onPreviewKeyEvent { ev ->
+                if (!adjusting) return@onPreviewKeyEvent false
+                val down = ev.type == KeyEventType.KeyDown
+                when (ev.key) {
+                    Key.DirectionLeft, Key.DirectionRight -> {
+                        if (down && target != null) {
+                            val d = if (ev.key == Key.DirectionRight) step else -step
+                            pending = (target + d).coerceIn(minT, maxT)
+                        }
+                        true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> true
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Back, Key.Escape -> {
+                        if (!down) adjusting = false
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .tvClickable(shape, enabled = enabled, focusScale = 1.08f, ring = false, onLongClick = onDetails) {
+                if (adjustable) adjusting = true else primaryAction(app, e, onDetails)
+            }
+            .stateGlass(shape, if (adjusting) C.Amber else glow)
+            .padding(14.dp)
     ) {
-        when (e.domain) {
-            "climate" -> ClimateContent(e, name)
-            "camera" -> CameraContent(app, e, name)
-            "image" -> SnapshotContent(app, e, name)
-            else -> SimpleContent(e, name)
-        }
+        if (climate) ClimateContent(e, name, target, adjusting)
+        else SimpleContent(e, name, glow != null)
     }
 }
 
 @Composable
-private fun SimpleContent(e: EntityState, name: String) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        DomainIcon(e)
+private fun SimpleContent(e: EntityState, name: String, active: Boolean) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .alpha(if (active || e.domain == "lock") 1f else 0.62f),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        DomainIcon(e, active)
         Column {
-            Text(name, color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stateText(e), color = stateColor(e), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val s = tileStateText(e)
+            if (s.isNotEmpty()) {
+                Text(s, color = if (active) glowColor(e) ?: TEXT_SUB else TEXT_SUB, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
 
 @Composable
-private fun DomainIcon(e: EntityState) {
-    val tint = stateColor(e)
-    val mod = Modifier.size(22.dp)
+private fun DomainIcon(e: EntityState, active: Boolean) {
+    val tint = if (active) glowColor(e) ?: TEXT else TEXT_SUB
+    val mod = Modifier.size(24.dp)
     when (e.domain) {
-        "light" -> Bulb(if (isActive(e)) C.Amber else Color(0xFF6B7380), mod)
-        "lock" -> Icon(Icons.Filled.Lock, null, mod, tint = tint)
-        "scene", "script" -> Icon(Icons.Filled.PlayArrow, null, mod, tint = tint)
+        "light" -> Bulb(if (active) C.Amber else Color(0xFF8A919C), mod)
+        "lock" -> Icon(Icons.Filled.Lock, null, mod, tint = if (e.state == "locked") Color(0xFF7EE2A0) else tint)
         "cover" -> Icon(Icons.Filled.KeyboardArrowUp, null, mod, tint = tint)
         "switch", "input_boolean", "fan" -> Box(
-            mod.padding(5.dp).clip(RoundedCornerShape(50)).background(if (isActive(e)) C.Amber else Color(0xFF4A525E))
+            mod.padding(5.dp).clip(RoundedCornerShape(50)).background(if (active) C.Amber else Color(0xFF5A626E))
         )
-        else -> Icon(Icons.Filled.Info, null, mod, tint = C.Sub)
+        else -> Icon(Icons.Filled.Info, null, mod, tint = tint)
     }
 }
 
@@ -209,62 +300,78 @@ private fun Bulb(color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun ClimateContent(e: EntityState, name: String) {
+private fun ClimateContent(e: EntityState, name: String, target: Double?, adjusting: Boolean) {
     val current = e.attrDouble("current_temperature")
-    val target = e.attrDouble("temperature")
     val action = e.attr("hvac_action")
-    val preset = e.attr("preset_mode")
-    val presets = e.attrList("preset_modes")
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, Modifier.weight(1f), color = C.Sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (action != null) {
-                Text(pretty(action), color = if (action == "heating") C.Amber else C.Sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(name, Modifier.weight(1f), color = TEXT_SUB, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (action != null && !adjusting) {
+                Text(pretty(action), color = if (action == "heating") Color(0xFFFF8A3D) else TEXT_SUB, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                current?.let { "${fmtNum(it)}°" } ?: pretty(e.state),
-                color = C.Text, fontSize = 40.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                listOfNotNull(target?.let { "Target ${fmtNum(it)}°" }, pretty(e.state)).joinToString(" · "),
-                Modifier.padding(bottom = 6.dp), color = C.Sub, fontSize = 13.sp, maxLines = 1,
-            )
-        }
-        if (presets.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presets.take(4).forEach { p ->
-                    val on = p == preset
-                    Text(
-                        pretty(p),
-                        Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (on) C.Amber else C.Surface2)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = if (on) C.OnAmber else C.Text,
-                        fontSize = 12.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
-                }
+        if (adjusting && target != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("◀", color = TEXT_SUB, fontSize = 22.sp)
+                Text("${fmtNum(target)}°", color = C.Amber, fontSize = 42.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold)
+                Text("▶", color = TEXT_SUB, fontSize = 22.sp)
             }
+            Text("Now ${current?.let { fmtNum(it) + "°" } ?: "–"} · OK when done", color = TEXT_SUB, fontSize = 12.sp, maxLines = 1)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    current?.let { "${fmtNum(it)}°" } ?: pretty(e.state),
+                    color = TEXT, fontSize = 42.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    listOfNotNull(target?.let { "→ ${fmtNum(it)}°" }, e.attr("preset_mode")?.let { pretty(it) }).joinToString(" · "),
+                    Modifier.padding(bottom = 7.dp), color = TEXT_SUB, fontSize = 14.sp, maxLines = 1,
+                )
+            }
+            Text(if (target != null) "OK to adjust" else pretty(e.state), color = Color(0x80F4F2F7), fontSize = 12.sp, maxLines = 1)
         }
     }
 }
 
+/** A plain-text sensor chip on glass, like the badges on the apps page. Not focusable. */
 @Composable
-private fun CameraContent(app: App, e: EntityState, name: String) {
-    Box(Modifier.fillMaxSize()) {
-        CameraImage(app, e, 10_000L, Modifier.fillMaxSize())
+fun SensorChip(e: EntityState, name: String) {
+    val glow = glowColor(e)
+    Row(
+        Modifier
+            .stateGlass(RoundedCornerShape(50), glow)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(name, color = TEXT_SUB, fontSize = 14.sp, maxLines = 1)
+        Text(
+            if (e.domain == "binary_sensor") pretty(e.state.let { if (it == "on") "open" else if (it == "off") "closed" else it }.takeIf { e.attr("device_class") in OPENINGS } ?: e.state)
+            else stateText(e),
+            color = glow ?: TEXT, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        )
+    }
+}
+
+/** A live camera on glass. [hero] refreshes faster and gets the bigger name. */
+@Composable
+fun CameraTile(app: App, e: EntityState, name: String, hero: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier
+            .tvClickable(shape, focusScale = if (hero) 1.03f else 1.06f, ring = false, onClick = onOpen)
+            .glass(shape)
+    ) {
+        CameraImage(app, e, if (hero) 3_000L else 10_000L, Modifier.fillMaxSize())
         Row(
             Modifier
+                .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Color(0x99000000))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+                .padding(horizontal = 14.dp, vertical = if (hero) 12.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(name, Modifier.weight(1f), color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(name, Modifier.weight(1f), color = TEXT, fontSize = if (hero) 18.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 "LIVE",
                 Modifier
@@ -282,21 +389,57 @@ private fun CameraContent(app: App, e: EntityState, name: String) {
  * (image.entrycameraleft_person). Its state is when the picture was taken.
  */
 @Composable
-private fun SnapshotContent(app: App, e: EntityState, name: String) {
-    Box(Modifier.fillMaxSize()) {
+fun SnapshotTile(app: App, e: EntityState, name: String, modifier: Modifier, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .tvClickable(shape, focusScale = 1.08f, ring = false, onClick = onOpen)
+            .glass(shape)
+    ) {
         CameraImage(app, e, 60_000L, Modifier.fillMaxSize())
-        Row(
+        Column(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Color(0x99000000))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+                .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
-            Text(name, Modifier.weight(1f), color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(whenText(e.state), color = Color(0xFFDADDE3), fontSize = 12.sp, maxLines = 1)
+            Text(name, color = TEXT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(whenText(e.state), color = C.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
+}
+
+/** The room temperature: the first climate's reading, else a temperature sensor. */
+fun roomTemp(es: List<EntityState>): Double? =
+    es.firstOrNull { it.domain == "climate" }?.attrDouble("current_temperature")
+        ?: es.firstOrNull { it.domain == "sensor" && it.attr("device_class") == "temperature" }?.state?.toDoubleOrNull()
+
+/** "2 lights on · 21.4° · 45% humidity · Heating · Window open". */
+fun roomSummary(es: List<EntityState>): String {
+    val parts = ArrayList<String>()
+    val lights = es.filter { it.domain == "light" }
+    if (lights.isNotEmpty()) {
+        val on = lights.count { it.state == "on" }
+        parts += when (on) {
+            0 -> "Lights off"
+            1 -> "1 light on"
+            else -> "$on lights on"
+        }
+    }
+    roomTemp(es)?.let { parts += "${fmtNum(it)}°" }
+    es.firstOrNull { it.domain == "sensor" && it.attr("device_class") == "humidity" }?.state?.toDoubleOrNull()
+        ?.let { parts += "${fmtNum(it)}% humidity" }
+    if (es.any { it.attr("hvac_action") == "heating" }) parts += "Heating"
+    val open = es.filter { it.domain == "binary_sensor" && it.state == "on" && it.attr("device_class") in OPENINGS }
+    if (open.isNotEmpty()) parts += if (open.size == 1) "${open[0].name} open" else "${open.size} open"
+    val unlocked = es.count { it.domain == "lock" && it.state == "unlocked" }
+    if (unlocked > 0) parts += if (unlocked == 1) "1 lock open" else "$unlocked locks open"
+    if (parts.isEmpty()) {
+        val cams = es.count { it.domain == "camera" }
+        if (cams > 0) parts += if (cams == 1) "1 camera" else "$cams cameras"
+    }
+    return parts.joinToString("  ·  ")
 }
 
 /** "20:15", "yesterday 16:36", "20 Dec 14:58", or "No detection yet". */

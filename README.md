@@ -193,3 +193,12 @@ app/src/main/java/mk/velmar/couchha/
   ui/Details.kt     details sheet and full-screen camera
   ui/SetupScreen.kt address/token form and QR
 ```
+
+## Home Assistant page design (0.2.21)
+- Same photo scene as the apps page behind it, all tiles in smoked glass.
+- Tiles glow in their state colour (amber on, orange heating, blue open, red unlocked); idle tiles are dimmed.
+- Plain text tabs with each room's temperature, and a summary line under them.
+- Rows per tab: scene/script buttons, sensor chips, control tiles, one big live camera with two beside it, then a "Last detections" strip.
+- Heating tiles: OK, then Left/Right to change the target on the tile; OK or Back to finish.
+- Hold OK: glass details with sliders (brightness, target, cover position).
+- Offline: tiles stay with their last values, dimmed; a small pill shows since when, OK on it retries.

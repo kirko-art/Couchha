@@ -121,3 +121,26 @@ fun Scene(scene: PhotoScene, time: String) {
         }
     }
 }
+
+/** Only the scene photo, darkened, behind the Home Assistant page. Same photo as the apps page. */
+@Composable
+fun ScenePhoto(scene: PhotoScene) {
+    Crossfade(targetState = scene, animationSpec = tween(2_000), label = "scenePhoto") { s ->
+        val context = LocalContext.current
+        val photo by produceState<ImageBitmap?>(null, s.id) {
+            value = withContext(Dispatchers.IO) { loadAsset(context, "scene-${s.id}.jpg", true) }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0E1118))
+        ) {
+            photo?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x8C080A10))
+            )
+        }
+    }
+}
