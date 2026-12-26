@@ -144,3 +144,6 @@ fun ScenePhoto(scene: PhotoScene) {
         }
     }
 }
+
+/** True while the looping video is the background; pages then draw no photo and no clock. */
+val LocalVideoBg = androidx.compose.runtime.compositionLocalOf { false }

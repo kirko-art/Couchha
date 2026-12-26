@@ -84,7 +84,15 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        ScenePhoto(scene)
+        if (LocalVideoBg.current) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x59080A10))
+            )
+        } else {
+            ScenePhoto(scene)
+        }
 
         Column(
             Modifier

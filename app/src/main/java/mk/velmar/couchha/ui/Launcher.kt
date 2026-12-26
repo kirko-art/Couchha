@@ -98,10 +98,11 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
         val c = java.util.Calendar.getInstance()
         sceneFor(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.HOUR_OF_DAY) * 60L + c.get(java.util.Calendar.MINUTE))
     }
-    val backdrop by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sceneNow.id) {
+    val videoOn by app.videoBackground.collectAsState()
+    val backdrop by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sceneNow.id, videoOn) {
         value = withContext(Dispatchers.IO) {
             try {
-                context.assets.open("scenes/scene-${sceneNow.id}-glass.jpg").use {
+                context.assets.open(if (videoOn) "video/bg-glass.jpg" else "scenes/scene-${sceneNow.id}-glass.jpg").use {
                     android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
                 }
             } catch (e: Exception) {
@@ -109,13 +110,15 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
             }
         }
     }
-    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalVideoBg provides videoOn) {
     MaterialTheme(colorScheme = darkColorScheme(primary = C.Amber, background = C.Bg, surface = C.Surface)) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(C.Bg)
         ) {
+            // One player for both pages, so the loop doesn't restart when switching between them.
+            if (videoOn && (screen == Screen.HOME || screen == Screen.HA)) VideoBackground()
             when (screen) {
                 Screen.HOME -> HomeScreen(
                     app = app,

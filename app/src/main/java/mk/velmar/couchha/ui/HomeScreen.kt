@@ -178,7 +178,22 @@ fun HomeScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        Scene(scene, time)
+        val video = LocalVideoBg.current
+        if (video) {
+            // The video plays behind (Launcher); only darken the bottom so Keep watching and the dock read.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color(0x4D080A10), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xB3080A10),
+                        )
+                    )
+            )
+        } else {
+            Scene(scene, time)
+        }
+        val textColor = if (video) Color(0xFFF4F2F7) else scene.text
 
         if (people.isNotEmpty()) {
             Row(
@@ -211,15 +226,15 @@ fun HomeScreen(
         ) {
             Text(
                 line,
-                color = scene.text,
+                color = textColor,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
-                style = TextStyle(shadow = Shadow(if (scene.text == Color(0xFF16201D)) Color.Transparent else Color(0x66000000), blurRadius = 8f)),
+                style = TextStyle(shadow = Shadow(if (textColor == Color(0xFF16201D)) Color.Transparent else Color(0x66000000), blurRadius = 8f)),
             )
             // Info only: values from the dashboard's "home" view (or entities labelled tv_quick).
             if (quick.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    quick.forEach { (e, name) -> InfoBadge(e, name, connected, scene.text) }
+                    quick.forEach { (e, name) -> InfoBadge(e, name, connected, textColor) }
                 }
             }
         }

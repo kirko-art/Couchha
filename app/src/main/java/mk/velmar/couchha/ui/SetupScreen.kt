@@ -137,6 +137,11 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 }
             }
             if (updateNote.isNotEmpty()) Text(updateNote, color = C.Amber, fontSize = 13.sp)
+            val videoOn by app.videoBackground.collectAsState()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Background: ${if (videoOn) "snow video, no clock" else "photos with clock"}", color = C.Text, fontSize = 14.sp)
+                ActionButton(if (videoOn) "Use photos" else "Use video") { app.setVideoBackground(!videoOn) }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Magenta TV tile opens: $magentaInput", color = C.Text, fontSize = 14.sp)
                 ActionButton("Change") { pickMagenta = true }

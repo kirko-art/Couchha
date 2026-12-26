@@ -202,3 +202,7 @@ app/src/main/java/mk/velmar/couchha/
 - Heating tiles: OK, then Left/Right to change the target on the tile; OK or Back to finish.
 - Hold OK: glass details with sliders (brightness, target, cover position).
 - Offline: tiles stay with their last values, dimmed; a small pill shows since when, OK on it retries.
+
+## Video background (0.2.22)
+- Both pages can play a looping, muted video instead of the photo scenes, with no clock: `assets/video/bg_loop.mp4` (30 s seamless snow loop, 1080p) and `bg-glass.jpg` (a blurred frame for the glass).
+- It plays only while the launcher is on screen. Setup → Background switches between the video and the photos.

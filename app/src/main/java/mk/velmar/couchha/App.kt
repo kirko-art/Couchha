@@ -18,10 +18,19 @@ class App : Application() {
     /** Installed apps, as the launcher last loaded them (for the phone page). */
     val apps = MutableStateFlow<List<AppEntry>>(emptyList())
 
+    /** True while the looping video is the background of both pages. */
+    val videoBackground = MutableStateFlow(true)
+
+    fun setVideoBackground(on: Boolean) {
+        videoBackground.value = on
+        prefs.background = if (on) "video" else "photos"
+    }
+
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
         favourites.value = prefs.favourites
+        videoBackground.value = prefs.background == "video"
         ha = HaClient(MainScope())
         ha.configure(prefs.url, prefs.token, prefs.dashboard)
         server = LocalServer(this)
