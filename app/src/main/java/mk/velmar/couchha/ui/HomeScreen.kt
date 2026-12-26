@@ -277,13 +277,13 @@ fun HomeScreen(
             Box(
                 Modifier
                     .glass(RoundedCornerShape(20.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 8.dp)
             ) {
                 LazyRow(
                     Modifier.widthIn(max = 900.dp),
                     state = dockState,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), // same height as before the glow; room for it inside
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     itemsIndexed(dock, key = { _, a -> a.pkg }) { i, a ->

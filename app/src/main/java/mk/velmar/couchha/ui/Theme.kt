@@ -105,7 +105,7 @@ fun Modifier.tvClickable(
                 // A real soft glow: the tile's shape in white, blurred, fading out around it.
                 val a = glowAlpha
                 if (a > 0f) {
-                    val blur = 16.dp.toPx()
+                    val blur = 12.dp.toPx()
                     val r = 14.dp.toPx()
                     drawIntoCanvas { canvas ->
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
