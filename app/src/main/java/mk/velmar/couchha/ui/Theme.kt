@@ -136,30 +136,54 @@ val LocalBackdrop = compositionLocalOf<ImageBitmap?> { null }
 
 /**
  * Smoked glass (option A): the blurred scene photo seen through a dark 52% tint, a thin light edge
- * with a brighter top line, and a soft shadow. White text stays readable on bright and dark scenes.
+ * with a brighter top line. No live shadow: it cost too much on the TV while pages animate. White text stays readable on bright and dark scenes.
  */
 fun Modifier.glass(shape: Shape): Modifier = composed {
     val backdrop = LocalBackdrop.current
     val metrics = LocalContext.current.resources.displayMetrics
     var origin by remember { mutableStateOf(Offset.Zero) }
     this
-        .shadow(14.dp, shape, ambientColor = Color(0x40000000), spotColor = Color(0x40000000))
         .onGloballyPositioned { origin = it.positionOnScreen() }
         .clip(shape)
         .drawBehind {
-            if (backdrop != null) {
+            if (backdrop != null && metrics.widthPixels > 0) {
+                // Only the piece of the photo behind this panel, not the whole photo clipped
+                // (much less work for the TV's GPU when a page animates).
+                val sx = backdrop.width.toFloat() / metrics.widthPixels
+                val sy = backdrop.height.toFloat() / metrics.heightPixels
+                val l = (origin.x * sx).roundToInt().coerceIn(0, backdrop.width - 1)
+                val t = (origin.y * sy).roundToInt().coerceIn(0, backdrop.height - 1)
+                val w = (size.width * sx).roundToInt().coerceIn(1, backdrop.width - l)
+                val h = (size.height * sy).roundToInt().coerceIn(1, backdrop.height - t)
                 drawImage(
                     backdrop,
-                    srcOffset = IntOffset.Zero,
-                    srcSize = IntSize(backdrop.width, backdrop.height),
-                    dstOffset = IntOffset(-origin.x.roundToInt(), -origin.y.roundToInt()),
-                    dstSize = IntSize(metrics.widthPixels, metrics.heightPixels),
+                    srcOffset = IntOffset(l, t),
+                    srcSize = IntSize(w, h),
+                    dstOffset = IntOffset.Zero,
+                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 )
             }
             drawRect(Color(0x850E1016)) // rgba(14,16,22,0.52)
             drawRect(Color(0x2EFFFFFF), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) // top line
         }
         .border(1.dp, Color(0x24FFFFFF), shape)
+}
+
+/**
+ * Current time rounded down to the minute, ticking once a minute. Use this for anything that shows
+ * hours and minutes: reading a per-second clock recomposes the whole page every second.
+ */
+@Composable
+fun rememberMinute(): State<Long> {
+    val now = remember { mutableLongStateOf(System.currentTimeMillis() / 60_000L * 60_000L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val t = System.currentTimeMillis()
+            now.longValue = t / 60_000L * 60_000L
+            delay(60_000L - t % 60_000L + 50L)
+        }
+    }
+    return now
 }
 
 /** Current time, ticking on the second. */

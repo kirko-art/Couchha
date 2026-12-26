@@ -49,7 +49,7 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
     val status by app.ha.status.collectAsState()
     val registry by app.ha.registry.collectAsState()
     val dashboard by app.ha.dashboard.collectAsState()
-    val now by rememberNow()
+    val now by rememberMinute()
 
     val tabs = remember(states, registry, dashboard) { buildTabs(states, registry, dashboard) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,7 +119,7 @@ fun HaScreen(app: App, onSetup: () -> Unit) {
                     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)),
                     color = TEXT, fontSize = 22.sp, fontWeight = FontWeight.Light, style = SHADOW,
                 )
-                ConnPill(status, now) { app.ha.reconnectNow() }
+                ConnPill(status) { app.ha.reconnectNow() }
                 ActionButton("Setup", glassy = true) { onSetup() }
             }
 
@@ -291,9 +291,10 @@ private fun TabText(text: String, temp: Double?, selected: Boolean, modifier: Mo
 
 /** Connected: a quiet green dot. Offline: a glass pill with the last update time; OK retries now. */
 @Composable
-private fun ConnPill(status: ConnStatus, now: Long, onRetry: () -> Unit) {
+private fun ConnPill(status: ConnStatus, onRetry: () -> Unit) {
     when (status.conn) {
         Conn.OFFLINE -> {
+            val now by rememberNow() // the countdown needs seconds; only this pill redraws
             val secs = ((status.retryAt - now) / 1000L).coerceAtLeast(0L)
             val last = if (status.lastUpdate > 0L) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(status.lastUpdate)) else null
             val shape = RoundedCornerShape(50)

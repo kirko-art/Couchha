@@ -3,6 +3,8 @@ package mk.velmar.couchha.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -96,7 +98,12 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             .padding(40.dp),
         horizontalArrangement = Arrangement.spacedBy(40.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             Text("Connect Home Assistant", color = C.Text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             val version = remember {
                 try {
@@ -106,6 +113,14 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 }
             }
             Text("Couch HA $version", color = C.Sub, fontSize = 12.sp)
+            val videoId by app.videoBackground.collectAsState()
+            Text("Background of both pages", color = C.Text, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (BACKGROUND_VIDEOS + ("photos" to "Photos + clock")).forEach { (id, label) ->
+                    val on = (videoId ?: "photos") == id
+                    ActionButton(if (on) "✓ $label" else label, accent = on) { app.setBackground(id) }
+                }
+            }
             Text(
                 "Enter the address and a long-lived access token (your HA profile, Security tab). " +
                     "Or scan the code with a phone on the same network and paste them there.",
@@ -138,14 +153,6 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
                 }
             }
             if (updateNote.isNotEmpty()) Text(updateNote, color = C.Amber, fontSize = 13.sp)
-            val videoId by app.videoBackground.collectAsState()
-            Text("Background of both pages", color = C.Text, fontSize = 14.sp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (BACKGROUND_VIDEOS + ("photos" to "Photos + clock")).forEach { (id, label) ->
-                    val on = (videoId ?: "photos") == id
-                    ActionButton(if (on) "✓ $label" else label, accent = on) { app.setBackground(id) }
-                }
-            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Magenta TV tile opens: $magentaInput", color = C.Text, fontSize = 14.sp)
                 ActionButton("Change") { pickMagenta = true }

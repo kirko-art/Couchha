@@ -93,7 +93,7 @@ fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
         }
     }
 
-    val clock by rememberNow()
+    val clock by rememberMinute()
     val sceneNow = remember(clock / 60_000L) {
         val c = java.util.Calendar.getInstance()
         sceneFor(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.HOUR_OF_DAY) * 60L + c.get(java.util.Calendar.MINUTE))

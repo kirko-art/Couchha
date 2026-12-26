@@ -89,7 +89,7 @@ fun HomeScreen(
     val status by app.ha.status.collectAsState()
     val registry by app.ha.registry.collectAsState()
     val location by app.ha.location.collectAsState()
-    val now by rememberNow()
+    val now by rememberMinute()
     val minute = now / 60_000L
     val is24 = remember { DateFormat.is24HourFormat(context) }
     val time = remember(minute, is24) { SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(Date(now)) }
