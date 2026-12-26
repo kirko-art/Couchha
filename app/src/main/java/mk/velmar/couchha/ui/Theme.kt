@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.translate
@@ -100,17 +102,17 @@ fun Modifier.tvClickable(
         .then(if (focused && ring) Modifier.border(3.dp, Color.White, shape) else Modifier)
         .then(
             if (glow) Modifier.drawBehind {
-                // A soft light behind the selected tile: two widening halos around its shape.
+                // A real soft glow: the tile's shape in white, blurred, fading out around it.
                 val a = glowAlpha
                 if (a > 0f) {
-                    listOf(5.dp to 0.42f, 11.dp to 0.16f).forEach { (grow, alpha) ->
-                        val g = grow.toPx()
-                        translate(-g, -g) {
-                            drawOutline(
-                                shape.createOutline(Size(size.width + 2 * g, size.height + 2 * g), layoutDirection, this),
-                                Color.White.copy(alpha = alpha * a),
-                            )
+                    val blur = 16.dp.toPx()
+                    val r = 14.dp.toPx()
+                    drawIntoCanvas { canvas ->
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.argb((150 * a).toInt(), 255, 255, 255)
+                            maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
                         }
+                        canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
                     }
                 }
             } else Modifier
