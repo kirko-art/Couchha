@@ -112,7 +112,8 @@ fun HomeScreen(
     }
     val connected = status.conn == Conn.CONNECTED
 
-    var focusedLabel by remember { mutableStateOf("") }
+    // Held as a State and read only inside FocusLabel, so moving the focus redraws that one line, not the page.
+    val focusedLabel = remember { mutableStateOf("") }
 
     // Move mode: hold OK (or press Menu) on a dock app, then Left/Right moves it,
     // OK or Back finishes, Menu removes it from the row.
@@ -150,14 +151,14 @@ fun HomeScreen(
                 if (up && sawOkDown) {
                     movingPkg = null
                     sawOkDown = false
-                    focusedLabel = a.label
+                    focusedLabel.value = a.label
                 }
                 return true
             }
             Key.Back, Key.Escape -> {
                 if (up) {
                     movingPkg = null
-                    focusedLabel = a.label
+                    focusedLabel.value = a.label
                 }
                 return true
             }
@@ -259,7 +260,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(vertical = 8.dp, horizontal = 16.dp),
                 ) {
                     itemsIndexed(keepWatching, key = { _, w -> w.id }) { _, w ->
-                        WatchCard(w, onFocus = { focusedLabel = w.appLabel }, onLongClick = { onRemoveWatch(w) }) { onOpenWatch(w) }
+                        WatchCard(w, onFocus = { focusedLabel.value = w.appLabel }, onLongClick = { onRemoveWatch(w) }) { onOpenWatch(w) }
                     }
                 }
             }
@@ -272,7 +273,7 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(focusedLabel, color = Color(0xFFF4F2F7), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            FocusLabel(focusedLabel)
             Box(
                 Modifier
                     .glass(RoundedCornerShape(20.dp))
@@ -295,7 +296,7 @@ fun HomeScreen(
                                 .then(if (moving) Modifier.border(3.dp, C.Amber, RoundedCornerShape(12.dp)) else Modifier),
                             onFocus = {
                                 if (movingPkg != null && movingPkg != a.pkg) movingPkg = null
-                                focusedLabel = if (movingPkg == a.pkg) moveHint else a.label
+                                focusedLabel.value = if (movingPkg == a.pkg) moveHint else a.label
                             },
                             onLongClick = { onAppOptions(a) },
                         ) { onLaunch(a) }
@@ -303,7 +304,7 @@ fun HomeScreen(
                     item(key = "ha") {
                         HaTile(
                             if (dock.isEmpty()) Modifier.focusRequester(firstFocus) else Modifier,
-                            onFocus = { focusedLabel = "Home Assistant · hold for setup" },
+                            onFocus = { focusedLabel.value = "Home Assistant · hold for setup" },
                             onLongClick = onSetup,
                             onClick = onOpenHa,
                         )
@@ -311,19 +312,19 @@ fun HomeScreen(
                     item(key = "inputs") {
                         UtilTile(
                             C.Surface2, Icons.Filled.ExitToApp, C.Text, "TV inputs", Modifier,
-                            onFocus = { focusedLabel = "TV inputs: HDMI and TV" }, onLongClick = null, onClick = onInputs,
+                            onFocus = { focusedLabel.value = "TV inputs: HDMI and TV" }, onLongClick = null, onClick = onInputs,
                         )
                     }
                     item(key = "all") {
                         UtilTile(
                             C.Surface2, Icons.Filled.MoreVert, C.Text, "All apps", Modifier,
-                            onFocus = { focusedLabel = "All apps" }, onLongClick = null, onClick = onAllApps,
+                            onFocus = { focusedLabel.value = "All apps" }, onLongClick = null, onClick = onAllApps,
                         )
                     }
                     item(key = "settings") {
                         UtilTile(
                             C.Surface2, Icons.Filled.Settings, C.Text, "Settings", Modifier,
-                            onFocus = { focusedLabel = "Settings · hold for launcher setup" },
+                            onFocus = { focusedLabel.value = "Settings · hold for launcher setup" },
                             onLongClick = onSetup, onClick = onSystemSettings,
                         )
                     }
@@ -531,4 +532,9 @@ private fun UtilTile(
     ) {
         Icon(icon, label, Modifier.size(26.dp), tint = tint)
     }
+}
+
+@Composable
+private fun FocusLabel(label: State<String>) {
+    Text(label.value, color = Color(0xFFF4F2F7), fontSize = 13.sp, fontWeight = FontWeight.Medium)
 }
