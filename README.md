@@ -207,3 +207,9 @@ app/src/main/java/mk/velmar/couchha/
 - Both pages can play a looping, muted video instead of the photo scenes, with no clock. Videos in `assets/video/<id>.mp4` with a blurred frame `<id>-glass.jpg` for the glass: `snow` (30 s), `fire` (fireplace, 30 s), `tree` (Christmas tree, 9 s). All 30 fps for the 60 Hz screen, seamless loops.
 - Played on a SurfaceView, only while the launcher is on screen. Setup → Background picks a video or Photos + clock.
 - To add one: put `<id>.mp4` and `<id>-glass.jpg` in assets/video and add it to `BACKGROUND_VIDEOS` in App.kt.
+
+## Motion popup (0.2.31)
+- `MotionPopupService` (foreground service, started with the launcher) keeps the Home Assistant connection open behind other apps.
+- When a Frigate `binary_sensor.<camera>_person_occupancy` turns on, a glass card with `camera.<camera>` live (1 s refresh) appears top right over any app. Only the two entry cameras run detection, so only they trigger it.
+- The card takes the remote: OK toggles full screen, Back closes (from full screen: back to the card). Volume keys still work. It closes 20 s after the person is gone.
+- Setup → Motion popup: On / Off.

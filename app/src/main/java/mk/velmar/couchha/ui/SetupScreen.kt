@@ -131,6 +131,12 @@ fun SetupScreen(app: App, onDone: () -> Unit) {
             }
         }
 
+        var motionOn by remember { mutableStateOf(app.prefs.motionPopup) }
+        SettingRow("Motion popup", "Live entry camera over any app when Frigate sees a person") {
+            ActionButton(if (motionOn) "✓ On" else "On", accent = motionOn) { motionOn = true; app.prefs.motionPopup = true }
+            ActionButton(if (!motionOn) "✓ Off" else "Off", accent = !motionOn) { motionOn = false; app.prefs.motionPopup = false }
+        }
+
         SettingRow("Magenta TV tile", "Switches the TV to $magentaInput") {
             ActionButton("Change input") { pickMagenta = true }
         }

@@ -33,6 +33,11 @@ class Prefs(context: Context) {
         }
         set(value) = sp.edit().putString("input_names", org.json.JSONObject(value as Map<*, *>).toString()).apply()
 
+    /** Live camera popup over any app when Frigate sees a person. */
+    var motionPopup: Boolean
+        get() = sp.getBoolean("motion_popup", true)
+        set(value) = sp.edit().putBoolean("motion_popup", value).apply()
+
     /** Background of both pages: a video id from BACKGROUND_VIDEOS ("snow", "fire", "tree") or "photos". */
     var background: String
         get() = (sp.getString("background", "snow") ?: "snow").let { if (it == "video") "snow" else it }

@@ -15,6 +15,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as App
         setContent { Launcher(app, resumeTick.intValue, homeTick.intValue) }
+        // Keeps Home Assistant connected behind other apps and shows the motion popup.
+        MotionPopupService.start(this)
     }
 
     override fun onResume() {
