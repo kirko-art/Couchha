@@ -31,16 +31,30 @@ enum class Screen { HOME, HA, ALL_APPS, SETUP, ARRANGE }
 fun Launcher(app: App, resumeTick: Int, homeTick: Int) {
     val context = LocalContext.current
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    var apps by remember { mutableStateOf(app.apps.value) }
     val favourites by app.favourites.collectAsState()
     var keepWatching by remember { mutableStateOf<List<WatchItem>>(emptyList()) }
     var keepTitle by remember { mutableStateOf("Keep watching") }
     var optionsFor by remember { mutableStateOf<AppEntry?>(null) }
 
     LaunchedEffect(resumeTick) {
-        val loaded = withContext(Dispatchers.IO) { listOf(TvInputs.magentaEntry()) + AppsRepo.load(context) }
-        apps = loaded
-        app.apps.value = loaded
+        // Build the app list only on first start and after an app is installed or removed.
+        if (app.apps.value.isEmpty() || app.appsDirty) {
+            if (app.apps.value.isEmpty()) {
+                // The dock's apps first, so the row is complete at once; the full list follows.
+                val favs = app.favourites.value.toSet()
+                val quick = withContext(Dispatchers.IO) { listOf(TvInputs.magentaEntry()) + AppsRepo.load(context, favs) }
+                apps = quick
+                app.apps.value = quick
+            }
+            app.appsDirty = false
+            val loaded = withContext(Dispatchers.IO) { listOf(TvInputs.magentaEntry()) + AppsRepo.load(context) }
+            apps = loaded
+            app.apps.value = loaded
+        } else if (apps.isEmpty()) {
+            apps = app.apps.value
+        }
+        val loaded = apps
         if (!app.prefs.hasFavourites && loaded.isNotEmpty()) {
             app.setFavourites(loaded.take(8).map { it.pkg })
         }

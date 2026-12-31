@@ -16,8 +16,11 @@ data class AppEntry(
 )
 
 object AppsRepo {
-    /** Every launchable app except this launcher, TV apps first, sorted by name. */
-    fun load(context: Context): List<AppEntry> {
+    /**
+     * Every launchable app except this launcher, TV apps first, sorted by name. With [only], just those
+     * packages: drawing every icon and banner is the slow part, so the dock's apps are loaded first.
+     */
+    fun load(context: Context, only: Set<String>? = null): List<AppEntry> {
         val pm = context.packageManager
         val seen = LinkedHashMap<String, AppEntry>()
 
@@ -27,6 +30,7 @@ object AppsRepo {
                 val ai = ri.activityInfo
                 val pkg = ai.packageName
                 if (pkg == context.packageName || seen.containsKey(pkg)) continue
+                if (only != null && pkg !in only) continue
                 val launch = (if (category == Intent.CATEGORY_LEANBACK_LAUNCHER)
                     pm.getLeanbackLaunchIntentForPackage(pkg) else pm.getLaunchIntentForPackage(pkg))
                     ?: Intent(Intent.ACTION_MAIN).setClassName(pkg, ai.name)

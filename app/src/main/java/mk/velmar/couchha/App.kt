@@ -29,8 +29,21 @@ class App : Application() {
         prefs.background = id
     }
 
+    /** Set when an app is installed, updated or removed: the launcher rebuilds its list on its next resume. */
+    @Volatile
+    var appsDirty = false
+
     override fun onCreate() {
         super.onCreate()
+        androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { appsDirty = true }
+        }, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_PACKAGE_ADDED)
+            addAction(android.content.Intent.ACTION_PACKAGE_REMOVED)
+            addAction(android.content.Intent.ACTION_PACKAGE_REPLACED)
+            addAction(android.content.Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         prefs = Prefs(this)
         favourites.value = prefs.favourites
         videoBackground.value = prefs.background.takeIf { v -> BACKGROUND_VIDEOS.any { it.first == v } }
