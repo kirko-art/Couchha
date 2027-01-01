@@ -4,6 +4,7 @@ import android.view.SurfaceView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,10 +35,32 @@ fun VideoBackground(id: String) {
             prepare()
         }
     }
+    fun kick() {
+        // After an error, a TV restart or standby the player can sit idle without a decoder: start it again.
+        if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) player.prepare()
+        player.play()
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                player.seekTo(0)
+                player.prepare()
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    // Watchdog: while the launcher is on screen, the loop must be playing.
+    LaunchedEffect(player) {
+        while (true) {
+            kotlinx.coroutines.delay(5_000)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !player.isPlaying) kick()
+        }
+    }
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> player.play()
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> kick()
                 Lifecycle.Event.ON_STOP -> player.pause()
                 else -> {}
             }
