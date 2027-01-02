@@ -36,8 +36,12 @@ fun VideoBackground(id: String) {
         }
     }
     fun kick() {
-        // After an error, a TV restart or standby the player can sit idle without a decoder: start it again.
-        if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) player.prepare()
+        // After an error, a TV restart or standby the player can sit idle without a decoder:
+        // start it again from a clean point (a new decoder fed from mid-stream shows green noise).
+        if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+            player.seekTo(0)
+            player.prepare()
+        }
         player.play()
     }
     DisposableEffect(player) {
@@ -54,20 +58,32 @@ fun VideoBackground(id: String) {
     LaunchedEffect(player) {
         while (true) {
             kotlinx.coroutines.delay(5_000)
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !player.isPlaying) kick()
+            val pm = context.getSystemService(android.os.PowerManager::class.java)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && pm.isInteractive && !player.isPlaying) kick()
         }
     }
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> kick()
-                Lifecycle.Event.ON_STOP -> player.pause()
+                // Give the decoder back (apps, standby); on return the loop starts clean from its first frame.
+                Lifecycle.Event.ON_STOP -> player.stop()
                 else -> {}
             }
         }
         lifecycle.addObserver(obs)
+        val screen = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                if (i.action == android.content.Intent.ACTION_SCREEN_OFF) player.stop()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context, screen, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         onDispose {
             lifecycle.removeObserver(obs)
+            runCatching { context.unregisterReceiver(screen) }
             player.release()
         }
     }
